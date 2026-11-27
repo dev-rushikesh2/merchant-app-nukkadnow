@@ -5,12 +5,18 @@ import { Router, RouterLink } from '@angular/router';
 import { OrderInboxApi, OrderApiResponse } from '../data-access/order-inbox.api';
 import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
 import { Subscription } from 'rxjs';
+import {
+  formatOrderClockTime,
+  formatOrderDateLabel,
+  formatOrderLiveTimestamp,
+} from '../utils/order-inbox.utils';
 
 export interface MerchantOrder {
   id: string;
   orderNumber: string;
   time: string;
   date?: string;
+  createdAt?: string;
   amount: number;
   itemsCount: number;
   customerName: string;
@@ -46,6 +52,7 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
   private orderApi = inject(OrderInboxApi);
   private authStore = inject(MerchantAuthStore);
   private sub = new Subscription();
+  private clockTimer: ReturnType<typeof setInterval> | null = null;
 
   // Loading state
   readonly isLoading = signal<boolean>(true);
@@ -90,9 +97,24 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
         this.loadOrders();
       })
     );
+
+    this.clockTimer = setInterval(() => {
+      const nowMs = Date.now();
+      this.orders.update((list) =>
+        list.map((o) =>
+          o.createdAt
+            ? { ...o, time: formatOrderLiveTimestamp({ createdAt: o.createdAt, time: o.time }, nowMs) }
+            : o
+        )
+      );
+    }, 30_000);
   }
 
   ngOnDestroy(): void {
+    if (this.clockTimer) {
+      clearInterval(this.clockTimer);
+      this.clockTimer = null;
+    }
     this.sub.unsubscribe();
   }
 
@@ -142,20 +164,23 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
             id: o.orderNumber || o.id || '',
             orderNumber: o.orderNumber || o.id,
             customerName: o.customerName || o.customer?.name || o.customerPhone || 'Online Customer',
-            date: o.date || 'Today',
-            time: o.time || '10:00 AM',
+            date: formatOrderDateLabel(o, '—'),
+            time: formatOrderClockTime(o, '—'),
             amount: this.resolveOrderAmount(o),
             itemsCount: o.itemsCount || (Array.isArray(o.items) ? o.items.length : 1),
             status: this.normalizeOrderStatus(o.status) === 'Cancelled' ? 'Cancelled' : 'Completed'
           }));
 
+          const nowMs = Date.now();
           this.orders.set(liveRaw.map((o: any) => {
             const st = this.normalizeOrderStatus(o.status);
             return {
               ...o,
               id: o.orderNumber || o.id || '',
               orderNumber: o.orderNumber || o.id || '',
-              time: o.time || 'Just now',
+              createdAt: o.createdAt,
+              date: formatOrderDateLabel(o),
+              time: formatOrderLiveTimestamp(o, nowMs) || '—',
               amount: this.resolveOrderAmount(o),
               itemsCount: o.itemsCount || (Array.isArray(o.items) ? o.items.length : 1),
               customerName: o.customerName || o.customer?.name || o.customerPhone || 'Online Customer',
@@ -291,8 +316,8 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
               id: doneOrder.id,
               orderNumber: doneOrder.orderNumber,
               customerName: doneOrder.customerName,
-              date: doneOrder.date || 'Today',
-              time: doneOrder.time || 'Just now',
+              date: formatOrderDateLabel({ createdAt: doneOrder.createdAt, date: doneOrder.date }, 'Today'),
+              time: formatOrderClockTime({ createdAt: doneOrder.createdAt, time: doneOrder.time }, '—'),
               amount: doneOrder.amount,
               itemsCount: doneOrder.itemsCount,
               status: 'Completed'

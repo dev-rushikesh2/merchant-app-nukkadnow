@@ -6,7 +6,7 @@
   justify-content: center;
   align-items: center;
   position: relative;
-  overflow-x: hidden;
+  overflow-x: clip;
   padding: clamp(16px, 3vh, 32px) clamp(16px, 4vw, 24px) 100px;
 }
 

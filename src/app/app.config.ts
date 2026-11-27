@@ -5,6 +5,8 @@ import { routes } from './app.routes';
 import { tenantHeaderInterceptor } from './core/http/tenant-header.interceptor';
 import { errorInterceptor } from './core/http/error.interceptor';
 import { baseUrlInterceptor } from './core/http/base-url.interceptor';
+import { environment } from '../environments/environment';
+import { WS_BASE_URL } from '@nukkadnow/api-client';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -14,6 +16,7 @@ export const appConfig: ApplicationConfig = {
       // Order matters: baseUrl runs first (prepends gateway URL),
       // then tenantHeader adds auth/tenant headers, then error handles failures.
       withInterceptors([baseUrlInterceptor, tenantHeaderInterceptor, errorInterceptor])
-    )
+    ),
+    { provide: WS_BASE_URL, useValue: environment.wsGatewayUrl }
   ]
 };

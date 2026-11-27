@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { OrderInboxApi } from '../../order-inbox/data-access/order-inbox.api';
 import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
+import { formatOrderDateTimeFull } from '../../order-inbox/utils/order-inbox.utils';
 
 export interface QueueOrder {
   id: string;
@@ -105,7 +106,7 @@ export class QueueBoardPageComponent implements OnInit, OnDestroy {
             amount: resolvedAmount,
             status: queueStatus,
             timeRemainingMins: queueStatus === 'Preparing' ? 8 : 0,
-            placedTime: o.time || 'Today'
+            placedTime: formatOrderDateTimeFull(o, '—')
           };
         });
 

@@ -4,6 +4,7 @@ import { exportToCsv } from '../utils/csv-exporter';
 import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
 import { OrderInboxApi } from '../../order-inbox/data-access/order-inbox.api';
 import { AnalyticsApi } from '../data-access/analytics.api';
+import { formatOrderDateTimeFull } from '../../order-inbox/utils/order-inbox.utils';
 
 /**
  * AnalyticsStore -- real data only.
@@ -80,7 +81,7 @@ export class AnalyticsStore {
           const net = (gross * 0.98).toFixed(2);
           return [
             o.orderNumber || o.id,
-            o.time || '',
+            formatOrderDateTimeFull(o),
             o.customerName || '',
             o.fulfilmentType || 'Marketplace',
             (o.items || []).map((i: any) => `${i.quantity}x ${i.name}`).join('; ') || `${o.itemsCount || 1} items`,

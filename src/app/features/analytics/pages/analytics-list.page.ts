@@ -6,6 +6,7 @@ import { Subscription } from 'rxjs';
 import { DashboardApi } from '../../dashboard/data-access/dashboard.api';
 import { OrderInboxApi } from '../../order-inbox/data-access/order-inbox.api';
 import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
+import { formatOrderDateTimeFull } from '../../order-inbox/utils/order-inbox.utils';
 
 export type AnalyticsRange = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'MONTH';
 
@@ -172,7 +173,7 @@ export class AnalyticsListPageComponent implements OnInit, OnDestroy {
     const headers = ['Order Number', 'Date', 'Customer Name', 'Phone', 'Fulfillment', 'Status', 'Amount (INR)'];
     const rows = orders.map(o => [
       o.orderNumber,
-      o.date || o.time,
+      formatOrderDateTimeFull(o),
       `"${o.customerName || ''}"`,
       `"${o.customerPhone || ''}"`,
       o.fulfilmentType,

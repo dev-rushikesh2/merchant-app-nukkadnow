@@ -6,6 +6,7 @@ import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { OrderInboxApi } from '../data-access/order-inbox.api';
 import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
+import { formatOrderDateTimeFull } from '../utils/order-inbox.utils';
 
 export interface OrderItemDetail {
   id: string;
@@ -1325,7 +1326,7 @@ export class OrderDetailPageComponent implements OnInit, OnDestroy {
           this.currentOrder.set({
             id: ord.id || id,
             orderNumber: ord.orderNumber || (id.startsWith('#') ? id : `#${id}`),
-            receivedTime: ord.time || ord.date || 'Today',
+            receivedTime: formatOrderDateTimeFull(ord, '—'),
             status: ord.status || 'New',
             customerName: ord.customerName || 'Customer',
             customerPhone: ord.customerPhone || '',

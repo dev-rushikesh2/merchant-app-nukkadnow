@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { OrderInboxApi } from '../../order-inbox/data-access/order-inbox.api';
 import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
+import { formatOrderClockTime, formatOrderDateLabel } from '../../order-inbox/utils/order-inbox.utils';
 
 export interface PreorderItemDetail {
   title: string;
@@ -92,8 +93,8 @@ export class PreordersListPageComponent implements OnInit, OnDestroy {
             token: o.token || (o.orderNumber ? `P-${o.orderNumber.replace(/[^0-9]/g, '').slice(-2)}` : 'P-01'),
             customerName: o.customerName || 'Customer',
             customerPhone: o.customerPhone || '',
-            scheduledDate: o.date || 'Today',
-            scheduledTimeRange: o.time || '11:00 AM – 11:30 AM',
+            scheduledDate: formatOrderDateLabel(o, 'Today'),
+            scheduledTimeRange: formatOrderClockTime(o, '—'),
             dayCategory: 'TODAY',
             items,
             totalPaise: (o.amount || 0) * 100,

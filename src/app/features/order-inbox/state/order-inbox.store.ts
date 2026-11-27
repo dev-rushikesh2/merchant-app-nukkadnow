@@ -3,6 +3,7 @@ import { OrderInboxItem, OrderLifecycleState } from '../models/order-inbox-view.
 import { AudioAlertService } from '../../../core/realtime/audio-alert.service';
 import { MerchantRealtimeService } from '../../../core/realtime/merchant-realtime.service';
 import { OrderInboxApi } from '../data-access/order-inbox.api';
+import { formatOrderClockTime, formatOrderLiveTimestamp } from '../utils/order-inbox.utils';
 
 @Injectable({ providedIn: 'root' })
 export class OrderInboxStore {
@@ -76,7 +77,7 @@ export class OrderInboxStore {
             source: 'MARKETPLACE',
             status: (o.status === 'New' ? 'PLACED' : o.status.toUpperCase()) as OrderLifecycleState,
             fulfillmentType: o.fulfilmentType === 'Home Delivery' ? 'MERCHANT_DELIVERY' : 'PICKUP',
-            pickupSlotTime: o.time,
+            pickupSlotTime: formatOrderClockTime(o),
             itemsSummary: (o.items || []).map((i: any) => `${i.quantity}x ${i.name}`).join(', ') || `${o.itemsCount} items`,
             items: (o.items || []).map((i: any) => ({
               title: i.name,
@@ -85,7 +86,7 @@ export class OrderInboxStore {
               notes: i.meta
             })),
             totalPaise: (o.amount || 0) * 100,
-            receivedAgo: o.time
+            receivedAgo: formatOrderLiveTimestamp(o) || '—'
           }));
           this.orders.set(items);
         }

@@ -72,8 +72,8 @@ import { MerchantBottomNavComponent } from '../bottom-nav/merchant-bottom-nav.co
       display: flex;
       flex-direction: column;
       min-width: 0;
-      overflow-x: hidden;
-      padding-bottom: var(--bottom-nav-height, 64px);
+      overflow-x: clip;
+      padding-bottom: calc(var(--bottom-nav-height, 64px) + 16px);
 
       @media (min-width: 768px) {
         padding-bottom: 0;
@@ -86,7 +86,6 @@ import { MerchantBottomNavComponent } from '../bottom-nav/merchant-bottom-nav.co
 
     .layout-content {
       flex: 1;
-      overflow-y: visible;
       padding: clamp(12px, 2.5vw, 24px);
     }
 
