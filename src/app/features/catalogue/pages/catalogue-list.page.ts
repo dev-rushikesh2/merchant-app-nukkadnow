@@ -128,6 +128,10 @@ export class CatalogueListPageComponent {
     this.router.navigate(['/catalogue/new']);
   }
 
+  openQuickSetup() {
+    this.router.navigate(['/catalogue/quick-setup']);
+  }
+
   duplicateProduct(p: ProductItem) {
     const copy: ProductItem = {
       ...p,

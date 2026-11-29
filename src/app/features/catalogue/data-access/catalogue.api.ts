@@ -76,6 +76,63 @@ export class CatalogueApi {
     return this.http.patch<any>(`${this.baseUrl}/${productId}/pricing`, payload);
   }
 
+  fetchMasterCatalog(params: {
+    storeType?: string;
+    category?: string;
+    q?: string;
+    outletId?: string;
+  }): Observable<{
+    packs: Array<{ code: string; label: string; emoji: string; description: string; count: number }>;
+    categories: string[];
+    total: number;
+    items: any[];
+  }> {
+    const query: Record<string, string> = {};
+    if (params.storeType && params.storeType !== 'ALL') query['storeType'] = params.storeType;
+    if (params.category && params.category !== 'ALL') query['category'] = params.category;
+    if (params.q && params.q.trim()) query['q'] = params.q.trim();
+    if (params.outletId && params.outletId !== 'outlet-main') query['outletId'] = params.outletId;
+
+    return this.http
+      .get<any>('/api/v1/merchant/catalog/master', Object.keys(query).length > 0 ? query : undefined)
+      .pipe(
+        map((res) => {
+          const data = res?.data ?? res;
+          return {
+            packs: data?.packs ?? [],
+            categories: data?.categories ?? [],
+            total: data?.total ?? 0,
+            items: data?.items ?? [],
+          };
+        })
+      );
+  }
+
+  adoptMasterCatalog(payload: {
+    outletId?: string;
+    items: Array<{
+      masterProductId: string;
+      customName?: string;
+      isAvailable?: boolean;
+      variants: Array<{
+        masterVariantId: string;
+        pricePaise: number;
+        compareAtPricePaise?: number;
+        initialStock: number;
+      }>;
+    }>;
+  }): Observable<{ adoptedCount: number; skippedCount: number }> {
+    return this.http.post<any>('/api/v1/merchant/catalog/master/adopt', payload).pipe(
+      map((res) => {
+        const data = res?.data ?? res;
+        return {
+          adoptedCount: data?.adoptedCount ?? 0,
+          skippedCount: data?.skippedCount ?? 0,
+        };
+      })
+    );
+  }
+
   fetchList(outletId?: string): Observable<ProductItem[]> {
     return this.fetchProducts(outletId);
   }

@@ -58,6 +58,35 @@
   margin: 4px 0 0;
 }
 
+.header-btn-group,
+.empty-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-quick-setup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1.5px solid #F59E0B;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s;
+
+  &:hover {
+    background: #FDE68A;
+    transform: translateY(-1px);
+  }
+}
+
 .btn-primary-add {
   display: inline-flex;
   align-items: center;
