@@ -27,9 +27,17 @@
         type="button" 
         class="btn-test-chime" 
         [class.playing]="isTestingChime()"
-        (click)="testChime()">
-        <span class="btn-icon">{{ isTestingChime() ? '🔔' : '🔊' }}</span>
-        <span>{{ isTestingChime() ? 'Playing 800Hz / 1200Hz...' : 'Test Loud Order Chime' }}</span>
+        (click)="testOrderSound()">
+        <span class="btn-icon">{{ isTestingChime() ? '🔔' : '🛎️' }}</span>
+        <span>{{ isTestingChime() ? 'Playing Order Bell...' : 'Test Order Sound' }}</span>
+      </button>
+      <button 
+        type="button" 
+        class="btn-secondary" 
+        [class.playing]="isTestingNotifSound()"
+        (click)="testNotificationSound()">
+        <span class="btn-icon">{{ isTestingNotifSound() ? '🔉' : '🔔' }}</span>
+        <span>{{ isTestingNotifSound() ? 'Playing Alert Tone...' : 'Test Notification Sound' }}</span>
       </button>
       <button 
         type="button" 
@@ -115,10 +123,20 @@
         <div class="pref-rows">
           <div class="pref-row" (click)="store.toggleSound()">
             <div class="pref-text">
-              <span class="pref-title">Dual-Chime Order Synthesizer</span>
-              <span class="pref-desc">Plays loud 800Hz / 1200Hz synthesized harmonic chime on new incoming orders.</span>
+              <span class="pref-title">Order Received Bell Chime</span>
+              <span class="pref-desc">Plays a loud ascending double-ring bell chime whenever a new customer order arrives.</span>
             </div>
             <div class="switch-toggle" [class.checked]="store.preferences().soundChimeEnabled">
+              <span class="switch-thumb"></span>
+            </div>
+          </div>
+
+          <div class="pref-row" (click)="store.toggleOtherNotificationSound()">
+            <div class="pref-text">
+              <span class="pref-title">Other Notifications Sound</span>
+              <span class="pref-desc">Plays a distinct calm two-tone ping for low stock, capacity warnings, payments, and updates.</span>
+            </div>
+            <div class="switch-toggle" [class.checked]="store.preferences().otherNotificationSoundEnabled">
               <span class="switch-thumb"></span>
             </div>
           </div>

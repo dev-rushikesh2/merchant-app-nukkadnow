@@ -19,11 +19,22 @@ export class NotificationsListPageComponent {
   private router = inject(Router);
 
   readonly isTestingChime = signal<boolean>(false);
+  readonly isTestingNotifSound = signal<boolean>(false);
+
+  testOrderSound(): void {
+    this.isTestingChime.set(true);
+    this.store.testOrderSound();
+    setTimeout(() => this.isTestingChime.set(false), 1200);
+  }
+
+  testNotificationSound(): void {
+    this.isTestingNotifSound.set(true);
+    this.store.testNotificationSound();
+    setTimeout(() => this.isTestingNotifSound.set(false), 900);
+  }
 
   testChime(): void {
-    this.isTestingChime.set(true);
-    this.store.testChime();
-    setTimeout(() => this.isTestingChime.set(false), 1200);
+    this.testOrderSound();
   }
 
   pilotChecklist = [

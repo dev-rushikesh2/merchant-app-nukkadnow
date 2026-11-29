@@ -17,13 +17,16 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: HttpErrorResponse) => {
       console.error(`Merchant API Error [${req.method} ${req.url}]:`, error.status, error.message);
 
-      if (error.status === 401) {
-        const isAuthEndpoint =
-          req.url.includes('/auth/login') ||
-          req.url.includes('/auth/otp/') ||
-          req.url.includes('/auth/request-otp') ||
-          req.url.includes('/auth/verify-otp');
+      const isAuthEndpoint =
+        req.url.includes('/auth/login') ||
+        req.url.includes('/auth/otp/') ||
+        req.url.includes('/auth/request-otp') ||
+        req.url.includes('/auth/verify-otp');
 
+      const rawMsg = error.error?.error?.message ?? error.error?.message;
+      const resolvedMsg = Array.isArray(rawMsg) ? rawMsg.join(', ') : rawMsg;
+
+      if (error.status === 401) {
         if (!isAuthEndpoint) {
           tokenStorage.clear();
           authState.logout();
@@ -37,11 +40,11 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
             void router.navigate(['/auth/login'], { queryParams: { mode: 'login' }, replaceUrl: true });
           }
         }
-      } else if (error.status === 403) {
-        toast.show(error.error?.message || 'Access denied: You do not have permission for this action.', 'error');
+      } else if (error.status === 403 && !isAuthEndpoint) {
+        toast.show(resolvedMsg || 'Access denied: You do not have permission for this action.', 'error');
       } else if (error.status === 422) {
-        toast.show(error.error?.message || 'Validation error: Please review the entered details.', 'warning');
-      } else if (error.status >= 500) {
+        toast.show(resolvedMsg || 'Validation error: Please review the entered details.', 'warning');
+      } else if (error.status >= 500 && !isAuthEndpoint) {
         toast.show('Server temporarily unavailable. Please retry in a moment.', 'error');
       } else if (error.status === 0) {
         toast.show('Network offline or backend gateway unreachable.', 'error');

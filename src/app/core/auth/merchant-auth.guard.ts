@@ -29,14 +29,19 @@ export const merchantAuthGuard: CanActivateFn = () => {
   const router = inject(Router);
 
   const token = tokenStorage.getAccessToken();
+  const user = authState.user();
+  const roles = Array.isArray(user?.roles) ? (user.roles as unknown as string[]) : [];
+  const hasRegisteredTenant = !!user?.tenantId && !roles.includes('PENDING_MERCHANT');
 
-  if (authState.isAuthenticated() && !isTokenExpired(token)) {
+  if (authState.isAuthenticated() && !isTokenExpired(token) && hasRegisteredTenant) {
     return true;
   }
 
-  // Token missing or expired: clear session and redirect to login
+  // Token missing, expired, or unregistered/unapproved merchant: clear session and redirect to login
   tokenStorage.clear();
   authState.logout();
+  localStorage.removeItem('nk_active_tenant_id');
+  localStorage.removeItem('nk_active_merchant_meta');
   router.navigate(['/auth/login'], { queryParams: { mode: 'login' } });
   return false;
 };

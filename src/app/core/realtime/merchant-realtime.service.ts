@@ -11,7 +11,16 @@ export class MerchantRealtimeService {
     return this.ws.connect(`/merchant/outlets/${outletId}/inbox-stream`);
   }
 
-  notifyNewOrder() {
-    this.audio.playNewOrderChime();
+  notifyOrderReceived(): void {
+    this.audio.playOrderReceivedSound();
+  }
+
+  notifyGeneralNotification(): void {
+    this.audio.playNotificationSound();
+  }
+
+  /** Backwards-compatible alias for incoming customer order chimes. */
+  notifyNewOrder(): void {
+    this.notifyOrderReceived();
   }
 }

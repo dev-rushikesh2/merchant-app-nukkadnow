@@ -28,9 +28,13 @@ export class LoginPageComponent implements OnInit {
 
   ngOnInit() {
     this.route.queryParams.subscribe(params => {
+      const user = this.authState.user();
+      const roles = Array.isArray(user?.roles) ? (user.roles as unknown as string[]) : [];
+      const hasValidMerchant = this.authState.isAuthenticated() && !!user?.tenantId && !roles.includes('PENDING_MERCHANT');
+
       if (params['mode'] === 'login') {
         this.viewMode.set('login');
-      } else if (this.authState.isAuthenticated()) {
+      } else if (hasValidMerchant) {
         this.router.navigate(['/dashboard']);
       } else {
         this.viewMode.set('splash');

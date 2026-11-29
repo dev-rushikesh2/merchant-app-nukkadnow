@@ -17,6 +17,7 @@ export interface NotificationItem {
 
 export interface NotificationPreferences {
   soundChimeEnabled: boolean;
+  otherNotificationSoundEnabled: boolean;
   pushNotificationsEnabled: boolean;
   smsCustomerAlerts: boolean;
   highPriorityOrderChime: boolean;

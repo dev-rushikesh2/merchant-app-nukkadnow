@@ -5,6 +5,7 @@ import { filter } from 'rxjs';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent } from '../topbar/topbar.component';
 import { MerchantBottomNavComponent } from '../bottom-nav/merchant-bottom-nav.component';
+import { MerchantAlertWatcherService } from '../../core/realtime/merchant-alert-watcher.service';
 
 @Component({
   selector: 'merchant-shell',
@@ -128,6 +129,7 @@ import { MerchantBottomNavComponent } from '../bottom-nav/merchant-bottom-nav.co
 })
 export class MerchantShellComponent {
   private router = inject(Router);
+  private readonly alertWatcher = inject(MerchantAlertWatcherService);
   readonly currentUrl = signal<string>(this.router.url || '');
   readonly isMobileMenuOpen = signal<boolean>(false);
 

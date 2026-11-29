@@ -1,0 +1,216 @@
+import { Injectable, DestroyRef, effect, inject } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { TokenStorageService } from '@nukkadnow/auth-client';
+import { MerchantAuthStore } from '../auth/merchant-auth.store';
+import { OutletSwitcherStore } from '../outlet-context/outlet-switcher.store';
+import { ToastService } from '../feedback/toast.service';
+import { MerchantRealtimeService } from './merchant-realtime.service';
+import { OrderInboxApi } from '../../features/order-inbox/data-access/order-inbox.api';
+import { NotificationsApi } from '../../features/notifications/data-access/notifications.api';
+
+const POLL_INTERVAL_MS = 15_000;
+
+/**
+ * Watches real-time WebSocket events and background polls globally across all authenticated
+ * merchant pages so incoming customer orders play the loud order bell chime and non-order
+ * notifications play the distinct softer notification ping, even outside /order-inbox.
+ */
+@Injectable({ providedIn: 'root' })
+export class MerchantAlertWatcherService {
+  private readonly merchantAuth = inject(MerchantAuthStore);
+  private readonly outletStore = inject(OutletSwitcherStore);
+  private readonly tokenStorage = inject(TokenStorageService);
+  private readonly realtime = inject(MerchantRealtimeService);
+  private readonly toast = inject(ToastService);
+  private readonly ordersApi = inject(OrderInboxApi);
+  private readonly notificationsApi = inject(NotificationsApi);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private wsSub: Subscription | null = null;
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private activeOutletKey: string | null = null;
+
+  private seenOrderIds = new Set<string>();
+  private seenNotificationIds = new Set<string>();
+  private ordersSeeded = false;
+  private notificationsSeeded = false;
+
+  constructor() {
+    effect(() => {
+      const authed = this.merchantAuth.isAuthenticated();
+      const merchant = this.merchantAuth.activeMerchant();
+      const outletId = this.outletStore.activeOutletId() || merchant?.outletId || '';
+
+      if (authed && merchant?.tenantId && outletId) {
+        if (this.activeOutletKey !== outletId) {
+          this.startWatching(outletId);
+        }
+      } else {
+        this.stopWatching();
+      }
+    });
+
+    this.destroyRef.onDestroy(() => this.stopWatching());
+  }
+
+  private startWatching(outletId: string): void {
+    this.stopWatching();
+    this.activeOutletKey = outletId;
+    this.ordersSeeded = false;
+    this.notificationsSeeded = false;
+    this.seenOrderIds.clear();
+    this.seenNotificationIds.clear();
+
+    try {
+      this.wsSub = this.realtime.connectOrderInbox(outletId).subscribe({
+        next: (event: any) => this.handleRealtimeEvent(event),
+        error: () => {
+          // Background polling stays active as fallback
+        },
+      });
+    } catch {
+      // Fallback polling handles notifications when WebSocket is unavailable
+    }
+
+    this.pollNow();
+    this.pollTimer = setInterval(() => this.pollNow(), POLL_INTERVAL_MS);
+  }
+
+  private stopWatching(): void {
+    this.activeOutletKey = null;
+    this.wsSub?.unsubscribe();
+    this.wsSub = null;
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+    this.ordersSeeded = false;
+    this.notificationsSeeded = false;
+    this.seenOrderIds.clear();
+    this.seenNotificationIds.clear();
+  }
+
+  private handleRealtimeEvent(event: any): void {
+    if (!event?.type) return;
+
+    if (event.type === 'order.created' && event.data) {
+      const id = String(event.data.id || event.data.orderNumber || '');
+      if (id && this.seenOrderIds.has(id)) return;
+      if (id) this.seenOrderIds.add(id);
+
+      this.realtime.notifyOrderReceived();
+      const orderNum = event.data.orderNumber ? `#${event.data.orderNumber}` : '';
+      this.toast.show(`New order ${orderNum} received!`.trim(), 'success');
+      return;
+    }
+
+    if (event.type === 'notification.created' || event.type === 'alert.created') {
+      const payload = event.data || event;
+      const id = String(payload.id || '');
+      if (id && this.seenNotificationIds.has(id)) return;
+      if (id) this.seenNotificationIds.add(id);
+
+      const category = String(payload.category || payload.type || '').toUpperCase();
+      if (category.includes('ORDER')) {
+        this.realtime.notifyOrderReceived();
+        this.toast.show(payload.title || 'New customer order received!', 'success');
+      } else {
+        this.realtime.notifyGeneralNotification();
+        this.toast.show(payload.title || 'New merchant notification received.', 'info');
+      }
+    }
+  }
+
+  private pollNow(): void {
+    if (!this.merchantAuth.isAuthenticated() || !this.tokenStorage.getAccessToken()) {
+      return;
+    }
+
+    this.ordersApi.fetchOrders().subscribe({
+      next: (res) => {
+        const list = Array.isArray(res?.liveOrders)
+          ? res.liveOrders
+          : Array.isArray(res?.data)
+            ? res.data
+            : [];
+        this.processPolledOrders(list);
+      },
+      error: () => {},
+    });
+
+    this.notificationsApi.fetchList().subscribe({
+      next: (list) => {
+        if (Array.isArray(list)) {
+          this.processPolledNotifications(list);
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  private processPolledOrders(orders: any[]): void {
+    if (!this.ordersSeeded) {
+      for (const o of orders) {
+        const id = String(o?.id || o?.orderNumber || '');
+        if (id) this.seenOrderIds.add(id);
+      }
+      this.ordersSeeded = true;
+      return;
+    }
+
+    let triggeredOrder: any = null;
+    for (const o of orders) {
+      const id = String(o?.id || o?.orderNumber || '');
+      if (!id || this.seenOrderIds.has(id)) continue;
+      this.seenOrderIds.add(id);
+
+      const status = String(o?.status || '').toUpperCase();
+      if (!triggeredOrder && (status === 'NEW' || status === 'PLACED' || status === 'PENDING')) {
+        triggeredOrder = o;
+      }
+    }
+
+    if (triggeredOrder) {
+      this.realtime.notifyOrderReceived();
+      const orderNum = triggeredOrder.orderNumber ? `#${triggeredOrder.orderNumber}` : '';
+      this.toast.show(`New order ${orderNum} received!`.trim(), 'success');
+    }
+  }
+
+  private processPolledNotifications(items: any[]): void {
+    if (!this.notificationsSeeded) {
+      for (const n of items) {
+        const id = String(n?.id || '');
+        if (id) this.seenNotificationIds.add(id);
+      }
+      this.notificationsSeeded = true;
+      return;
+    }
+
+    const freshUnread: any[] = [];
+    for (const n of items) {
+      const id = String(n?.id || '');
+      if (!id || this.seenNotificationIds.has(id)) continue;
+      this.seenNotificationIds.add(id);
+      if (!n?.isRead) {
+        freshUnread.push(n);
+      }
+    }
+
+    if (freshUnread.length === 0) return;
+
+    const hasOrderAlert = freshUnread.some((n) => {
+      const cat = String(n?.category || n?.type || '').toUpperCase();
+      return cat.includes('ORDER');
+    });
+
+    if (hasOrderAlert) {
+      this.realtime.notifyOrderReceived();
+      const orderItem = freshUnread.find((n) => String(n?.category || n?.type || '').toUpperCase().includes('ORDER'));
+      this.toast.show(orderItem?.title || 'New customer order received!', 'success');
+    } else {
+      this.realtime.notifyGeneralNotification();
+      this.toast.show(freshUnread[0]?.title || 'New notification received.', 'info');
+    }
+  }
+}

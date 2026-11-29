@@ -27,6 +27,23 @@ export class AuthStore {
 
   private timerInterval: any = null;
 
+  private extractErrorMessage(err: any, fallback: string): string {
+    const raw =
+      err?.error?.error?.message ??
+      err?.error?.message ??
+      (typeof err?.error === 'string' && err.error.trim() ? err.error : null);
+    if (Array.isArray(raw)) {
+      return raw.filter(Boolean).join(', ') || fallback;
+    }
+    if (typeof raw === 'string' && raw.trim()) {
+      return raw.trim();
+    }
+    if (typeof err?.message === 'string' && !err.message.startsWith('Http failure response')) {
+      return err.message;
+    }
+    return fallback;
+  }
+
   setIdentifier(value: string) {
     this.identifier.set(value.trim());
     if (value.includes('@')) {
@@ -60,7 +77,9 @@ export class AuthStore {
       },
       error: (err) => {
         this.loading.set(false);
-        this.error.set(err.message || 'Failed to send OTP email. Please verify email and try again.');
+        this.error.set(
+          this.extractErrorMessage(err, 'Failed to send OTP email. Please verify email and try again.')
+        );
       }
     });
   }
@@ -78,6 +97,15 @@ export class AuthStore {
 
     this.api.verifyOtp(this.challengeId(), target, otp).subscribe({
       next: (res) => {
+        const roles = Array.isArray(res?.user?.roles) ? res.user.roles : [];
+        if (!res?.user?.tenantId || roles.includes('PENDING_MERCHANT')) {
+          this.tokenStorage.clear();
+          this.authState.logout();
+          this.loading.set(false);
+          this.error.set('This email is not registered or not approved yet. Please register first to login.');
+          return;
+        }
+
         if (res.accessToken) {
           this.tokenStorage.setAccessToken(res.accessToken);
         }
@@ -107,7 +135,9 @@ export class AuthStore {
       error: (err) => {
         this.loading.set(false);
         this.attemptsLeft.update((a) => Math.max(0, a - 1));
-        this.error.set(err.message || 'Invalid verification code. Please check and retry.');
+        this.error.set(
+          this.extractErrorMessage(err, 'Invalid verification code. Please check and retry.')
+        );
       }
     });
   }
