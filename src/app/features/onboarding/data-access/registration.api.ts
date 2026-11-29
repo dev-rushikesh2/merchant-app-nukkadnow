@@ -31,8 +31,19 @@ export class RegistrationApi {
     return this.http.get<any>(`${this.baseUrl}/status/${encodeURIComponent(identifier)}`);
   }
 
-  uploadDocument(applicationId: string, doc: { documentType: string; fileName: string; fileUrl: string; fileSize?: string }): Observable<any> {
-    return this.http.post<any>(`${this.baseUrl}/${applicationId}/documents`, doc);
+  uploadDocument(
+    applicationId: string,
+    doc: {
+      documentType: string;
+      fileName: string;
+      fileUrl?: string;
+      fileSize?: string;
+      fileContentBase64?: string;
+      mimeType?: string;
+      businessName?: string;
+    }
+  ): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/${encodeURIComponent(applicationId)}/documents`, doc);
   }
 
   updateStatus(applicationId: string, status: string, notes?: string): Observable<any> {

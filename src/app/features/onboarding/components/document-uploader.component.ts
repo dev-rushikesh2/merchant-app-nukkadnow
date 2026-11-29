@@ -1,5 +1,6 @@
-import { Component, ChangeDetectionStrategy, input, output, ElementRef, viewChild } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, output, ElementRef, viewChild, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { compressMerchantDocument, CompressedDocumentPayload } from '../utils/document-compressor.util';
 
 @Component({
   selector: 'merchant-document-uploader',
@@ -40,11 +41,13 @@ import { CommonModule } from '@angular/common';
       <div class="doc-text-col">
         <h4 class="doc-title">{{ title() }}</h4>
         <p class="doc-sub">{{ subtitle() }}</p>
-        @if (uploaded() && fileName()) {
+        @if (compressError()) {
+          <div class="file-tag" style="color: #dc2626;">{{ compressError() }}</div>
+        } @else if (uploaded() && fileName()) {
           <div class="file-tag">
             <span class="file-icon">📄</span>
             <span class="file-name">{{ fileName() }}</span>
-            <span class="file-size">({{ fileSize() || '1.5 MB' }})</span>
+            <span class="file-size">({{ fileSize() || 'Compressed' }})</span>
           </div>
         }
       </div>
@@ -58,12 +61,12 @@ import { CommonModule } from '@angular/common';
           (change)="onFileSelected($event)" />
 
         @if (!uploaded()) {
-          <button type="button" class="upload-btn" (click)="triggerFileInput()">
+          <button type="button" class="upload-btn" [disabled]="compressing()" (click)="triggerFileInput()">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <line x1="12" y1="19" x2="12" y2="5"></line>
               <polyline points="5 12 12 5 19 12"></polyline>
             </svg>
-            <span>Upload</span>
+            <span>{{ compressing() ? 'Compressing...' : 'Upload' }}</span>
           </button>
         } @else {
           <div class="uploaded-actions">
@@ -244,9 +247,12 @@ export class DocumentUploaderComponent {
   uploaded = input<boolean>(false);
   fileName = input<string | undefined>(undefined);
   fileSize = input<string | undefined>(undefined);
-  accept = input<string>('.pdf,.jpg,.jpeg,.png');
+  accept = input<string>('.pdf,.jpg,.jpeg,.png,.webp');
 
-  fileSelected = output<{ fileName: string; fileSize: string }>();
+  readonly compressing = signal<boolean>(false);
+  readonly compressError = signal<string | null>(null);
+
+  fileSelected = output<CompressedDocumentPayload>();
   remove = output<void>();
 
   fileInputRef = viewChild<ElementRef<HTMLInputElement>>('fileInput');
@@ -254,19 +260,24 @@ export class DocumentUploaderComponent {
   triggerFileInput(): void {
     const inputEl = this.fileInputRef()?.nativeElement;
     if (inputEl) {
+      inputEl.value = '';
       inputEl.click();
     }
   }
 
-  onFileSelected(event: Event): void {
+  async onFileSelected(event: Event): Promise<void> {
     const target = event.target as HTMLInputElement;
-    if (target.files && target.files.length > 0) {
-      const file = target.files[0];
-      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
-      this.fileSelected.emit({
-        fileName: file.name,
-        fileSize: `${sizeMb} MB`
-      });
+    if (!target.files || target.files.length === 0) return;
+    const file = target.files[0];
+    this.compressError.set(null);
+    this.compressing.set(true);
+    try {
+      const compressed = await compressMerchantDocument(file);
+      this.fileSelected.emit(compressed);
+    } catch (err: any) {
+      this.compressError.set(err?.message || 'Could not process selected document.');
+    } finally {
+      this.compressing.set(false);
     }
   }
 }

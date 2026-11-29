@@ -268,24 +268,25 @@ export class BusinessRegistrationStore {
     this.fulfilment.update(prev => ({ ...prev, ...partial }));
   }
 
-  uploadDocument(docId: string, fileName: string, fileSize: string = '1.5 MB'): void {
+  uploadDocument(
+    docId: string,
+    payload: string | { fileName: string; fileSize: string; mimeType?: string; fileContentBase64?: string },
+    legacySize: string = '1.5 MB'
+  ): void {
+    const fileInfo = typeof payload === 'string'
+      ? { fileName: payload, fileSize: legacySize }
+      : payload;
+
     this.documents.update(prev =>
-      prev.map(d => (d.id === docId ? { ...d, uploaded: true, fileName, fileSize } : d))
+      prev.map(d => (d.id === docId ? { ...d, uploaded: true, fileName: fileInfo.fileName, fileSize: fileInfo.fileSize } : d))
     );
-    const doc = this.documents().find(d => d.id === docId);
-    if (doc) {
-      const typeMap: Record<string, string> = {
-        pan: 'PAN',
-        owner_id: 'OWNER_ID',
-        business_proof: 'BUSINESS_PROOF'
-      };
-      this.registrationApi.uploadDocument(this.applicationId(), {
-        documentType: typeMap[docId] || 'BUSINESS_PROOF',
-        fileName,
-        fileUrl: `/api/v1/merchant/storage/docs/${encodeURIComponent(fileName)}`,
-        fileSize
-      }).subscribe();
-    }
+
+    const typeMap: Record<string, string> = {
+      pan: 'PAN',
+      owner_id: 'OWNER_ID',
+      business_proof: 'BUSINESS_PROOF'
+    };
+    this.dispatchDocumentUpload(typeMap[docId] || 'BUSINESS_PROOF', fileInfo);
   }
 
   removeDocument(docId: string): void {
@@ -294,14 +295,62 @@ export class BusinessRegistrationStore {
     );
   }
 
-  uploadLicence(fileName: string, fileSize: string = '2.1 MB'): void {
-    this.optionalLicence.set({ uploaded: true, fileName, fileSize });
-    this.registrationApi.uploadDocument(this.applicationId(), {
-      documentType: 'CATEGORY_LICENCE',
-      fileName,
-      fileUrl: `/api/v1/merchant/storage/docs/${encodeURIComponent(fileName)}`,
-      fileSize
-    }).subscribe();
+  uploadLicence(
+    payload: string | { fileName: string; fileSize: string; mimeType?: string; fileContentBase64?: string },
+    legacySize: string = '2.1 MB'
+  ): void {
+    const fileInfo = typeof payload === 'string'
+      ? { fileName: payload, fileSize: legacySize }
+      : payload;
+
+    this.optionalLicence.set({ uploaded: true, fileName: fileInfo.fileName, fileSize: fileInfo.fileSize });
+    this.dispatchDocumentUpload('CATEGORY_LICENCE', fileInfo);
+  }
+
+  private dispatchDocumentUpload(
+    documentType: string,
+    fileInfo: { fileName: string; fileSize: string; mimeType?: string; fileContentBase64?: string }
+  ): void {
+    const performUpload = (appId: string) => {
+      if (!appId) return;
+      this.isSyncing.set(true);
+      this.registrationApi.uploadDocument(appId, {
+        documentType,
+        fileName: fileInfo.fileName,
+        fileSize: fileInfo.fileSize,
+        fileContentBase64: fileInfo.fileContentBase64,
+        mimeType: fileInfo.mimeType,
+        businessName: this.details().businessName,
+      }).subscribe({
+        next: () => {
+          this.isSyncing.set(false);
+        },
+        error: () => {
+          this.isSyncing.set(false);
+          this.syncError.set('Document upload could not sync to server.');
+        }
+      });
+    };
+
+    const existingAppId = this.applicationId();
+    if (existingAppId) {
+      performUpload(existingAppId);
+      return;
+    }
+
+    this.isSyncing.set(true);
+    this.registrationApi.saveDraft(this.buildDraftPayload()).subscribe({
+      next: res => {
+        this.isSyncing.set(false);
+        if (res?.applicationId) {
+          this.applicationId.set(res.applicationId);
+          performUpload(res.applicationId);
+        }
+      },
+      error: () => {
+        this.isSyncing.set(false);
+      }
+    });
   }
 
   removeLicence(): void {
@@ -347,12 +396,9 @@ export class BusinessRegistrationStore {
     }
   }
 
-  /**
-   * Persists draft registration data to backend DB via API Gateway
-   */
-  persistDraft(): void {
+  private buildDraftPayload(): SaveDraftPayload {
     const dayMap = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const payload: SaveDraftPayload = {
+    return {
       applicationId: this.applicationId(),
       currentStep: this.currentStep(),
       businessType: this.selectedBusinessType(),
@@ -391,6 +437,13 @@ export class BusinessRegistrationStore {
       bankIfscCode: this.currentStep() >= 6 ? this.bankDetails().ifscCode : undefined,
       bankName: this.currentStep() >= 6 ? this.bankDetails().bankName : undefined,
     };
+  }
+
+  /**
+   * Persists draft registration data to backend DB via API Gateway
+   */
+  persistDraft(): void {
+    const payload = this.buildDraftPayload();
 
     this.isSyncing.set(true);
     this.registrationApi.saveDraft(payload).subscribe({

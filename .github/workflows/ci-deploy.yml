@@ -1,0 +1,68 @@
+name: Merchant Portal CI & Deploy
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: merchant-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-verify:
+    name: Build Merchant Portal & Docker Image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.3
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Production Bundle
+        run: pnpm run build:prod
+
+      - name: Verify Bundle Entrypoint
+        run: test -f dist/merchant-app-nukkadnow/browser/index.html
+
+      - name: Verify Container Build
+        run: docker build -t nukkadnow-merchant:${{ github.sha }} .
+
+  deploy-dokploy:
+    name: Trigger Dokploy Deployment
+    needs: build-and-verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Dokploy Webhook
+        env:
+          DOKPLOY_WEBHOOK_URL: ${{ secrets.DOKPLOY_WEBHOOK_URL }}
+        run: |
+          if [ -z "$DOKPLOY_WEBHOOK_URL" ]; then
+            echo "DOKPLOY_WEBHOOK_URL secret is not set; skipping webhook trigger."
+            exit 0
+          fi
+          response=$(curl -s -w "\n%{http_code}" -X POST \
+            -H "Content-Type: application/json" \
+            -d '{"ref":"refs/heads/main"}' \
+            "$DOKPLOY_WEBHOOK_URL")
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | sed '$d')
+          echo "Dokploy Response ($http_code): $body"
+          if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 400 ]; then
+            exit 1
+          fi

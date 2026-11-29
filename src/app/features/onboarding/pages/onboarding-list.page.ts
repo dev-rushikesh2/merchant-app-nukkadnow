@@ -183,18 +183,23 @@ export class OnboardingListPageComponent {
   }
 
   // File Upload Handlers
-  onDocSelected(docId: string, event: { fileName: string; fileSize: string }): void {
-    this.store.uploadDocument(docId, event.fileName, event.fileSize);
+  onDocSelected(docId: string, event: { fileName: string; fileSize: string; mimeType?: string; fileContentBase64?: string }): void {
+    this.store.uploadDocument(docId, event);
   }
 
   onDocRemoved(docId: string): void {
     this.store.removeDocument(docId);
   }
 
-  onLicenceSelected(event: Event): void {
+  async onLicenceSelected(event: Event): Promise<void> {
     const target = event.target as HTMLInputElement;
-    if (target.files && target.files.length > 0) {
-      const file = target.files[0];
+    if (!target.files || target.files.length === 0) return;
+    const file = target.files[0];
+    const { compressMerchantDocument } = await import('../utils/document-compressor.util');
+    try {
+      const compressed = await compressMerchantDocument(file);
+      this.store.uploadLicence(compressed);
+    } catch {
       const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
       this.store.uploadLicence(file.name, `${sizeMb} MB`);
     }
