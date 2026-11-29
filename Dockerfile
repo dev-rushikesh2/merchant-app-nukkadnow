@@ -4,14 +4,13 @@ WORKDIR /app
 
 RUN corepack enable && corepack prepare pnpm@9.12.3 --activate
 
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* ./
+COPY package.json pnpm-lock.yaml* ./
 COPY libs/ libs/
 
 RUN pnpm install --frozen-lockfile
 
 COPY . .
-
-RUN pnpm run build:prod
+RUN rm -f pnpm-workspace.yaml && pnpm run build:prod
 
 FROM nginx:1.27-alpine-slim
 

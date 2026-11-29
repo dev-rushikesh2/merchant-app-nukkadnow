@@ -5,4 +5,5 @@ dist
 .github
 android
 docs
+pnpm-workspace.yaml
 *.log
