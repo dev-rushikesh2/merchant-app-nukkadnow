@@ -37,11 +37,11 @@ export const merchantAuthGuard: CanActivateFn = () => {
     return true;
   }
 
-  // Token missing, expired, or unregistered/unapproved merchant: clear session and redirect to login
+  // Token missing, expired, or unregistered/unapproved merchant: clear session and show welcome/splash screen
   tokenStorage.clear();
   authState.logout();
   localStorage.removeItem('nk_active_tenant_id');
   localStorage.removeItem('nk_active_merchant_meta');
-  router.navigate(['/auth/login'], { queryParams: { mode: 'login' } });
+  router.navigate(['/auth/login'], { replaceUrl: true });
   return false;
 };

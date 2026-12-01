@@ -96,7 +96,7 @@ export class VerifyOtpPageComponent implements OnInit, OnDestroy {
   }
 
   changeEmail() {
-    this.router.navigate(['/auth/login']);
+    this.router.navigate(['/auth/login'], { queryParams: { mode: 'login' } });
   }
 
   verifyAndContinue() {

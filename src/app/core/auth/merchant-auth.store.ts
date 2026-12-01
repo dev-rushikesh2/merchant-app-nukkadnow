@@ -155,6 +155,6 @@ export class MerchantAuthStore {
     localStorage.removeItem('nk_active_terminal_staff');
     localStorage.removeItem('nk_staff_shift_token');
     this.activeMerchant.set(null);
-    this.router.navigate(['/auth/login'], { queryParams: { mode: 'login' } });
+    this.router.navigate(['/auth/login'], { replaceUrl: true });
   }
 }

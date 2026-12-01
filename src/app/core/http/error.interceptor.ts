@@ -37,7 +37,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
           if (now - last401HandledAt > 2500) {
             last401HandledAt = now;
             toast.show('Session expired. Please log in again.', 'error');
-            void router.navigate(['/auth/login'], { queryParams: { mode: 'login' }, replaceUrl: true });
+            void router.navigate(['/auth/login'], { replaceUrl: true });
           }
         }
       } else if (error.status === 403 && !isAuthEndpoint) {

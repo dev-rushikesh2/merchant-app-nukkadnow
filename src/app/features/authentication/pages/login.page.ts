@@ -1,9 +1,10 @@
-﻿import { Component, inject, signal, OnInit, ChangeDetectionStrategy } from '@angular/core';
+﻿import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthStore } from '../state/auth.store';
 import { AuthStateService } from '@nukkadnow/auth-client';
+import { AndroidBackButtonService } from '../../../core/navigation/android-back-button.service';
 
 @Component({
   selector: 'merchant-login-page',
@@ -13,11 +14,13 @@ import { AuthStateService } from '@nukkadnow/auth-client';
   styleUrls: ['./login.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class LoginPageComponent implements OnInit {
+export class LoginPageComponent implements OnInit, OnDestroy {
   authStore = inject(AuthStore);
   authState = inject(AuthStateService);
   router = inject(Router);
   route = inject(ActivatedRoute);
+  private backService = inject(AndroidBackButtonService);
+  private unregisterBackHandler: (() => void) | null = null;
 
   // View Mode defaults to 'splash' for APK launch
   readonly viewMode = signal<'splash' | 'login'>('splash');
@@ -27,6 +30,14 @@ export class LoginPageComponent implements OnInit {
   validationError = signal<string | null>(null);
 
   ngOnInit() {
+    this.unregisterBackHandler = this.backService.registerHandler(() => {
+      if (this.viewMode() === 'login') {
+        this.showSplash();
+        return true;
+      }
+      return false;
+    });
+
     this.route.queryParams.subscribe(params => {
       const user = this.authState.user();
       const roles = Array.isArray(user?.roles) ? (user.roles as unknown as string[]) : [];
@@ -40,6 +51,11 @@ export class LoginPageComponent implements OnInit {
         this.viewMode.set('splash');
       }
     });
+  }
+
+  ngOnDestroy() {
+    this.unregisterBackHandler?.();
+    this.unregisterBackHandler = null;
   }
 
   showLogin() {
