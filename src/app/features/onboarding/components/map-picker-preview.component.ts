@@ -18,6 +18,7 @@ import { HttpClientAdapter } from '@nukkadnow/api-client';
 import { of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import * as L from 'leaflet';
+import { GeolocationDetectError, GeolocationService } from '../../../core/location/geolocation.service';
 
 export interface ResolvedShopAddress {
   lat: number;
@@ -372,6 +373,7 @@ export interface ResolvedShopAddress {
 export class MapPickerPreviewComponent implements AfterViewInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly http = inject(HttpClientAdapter);
+  private readonly geolocation = inject(GeolocationService);
   readonly mapContainerRef = viewChild<ElementRef<HTMLDivElement>>('mapContainer');
 
   shopName = input<string>('My Shop');
@@ -511,41 +513,27 @@ export class MapPickerPreviewComponent implements AfterViewInit, OnDestroy {
     this.map?.zoomOut();
   }
 
-  triggerLocate(): void {
-    if (!navigator.geolocation) {
-      this.showToast('Geolocation not supported in this browser.');
-      return;
-    }
-
+  async triggerLocate(): Promise<void> {
     this.isLocating.set(true);
-    const onSuccess = (pos: GeolocationPosition) => {
-      const lat = pos.coords.latitude;
-      const lng = pos.coords.longitude;
+    try {
+      const coords = await this.geolocation.detectLocation();
+      const lat = coords.latitude;
+      const lng = coords.longitude;
       this.isLocating.set(false);
       this.onPinMoved(lat, lng, true);
       this.map?.flyTo([lat, lng], 16, { duration: 0.8 });
-      this.showToast(`Real shop GPS detected (±${Math.round(pos.coords.accuracy)}m)`);
-    };
-
-    navigator.geolocation.getCurrentPosition(
-      onSuccess,
-      (err) => {
-        if (err.code === err.PERMISSION_DENIED) {
-          this.isLocating.set(false);
-          this.showToast('GPS blocked — search your street above or click the map.');
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(
-          onSuccess,
-          () => {
-            this.isLocating.set(false);
-            this.showToast('Could not detect GPS — search your street above or click the map.');
-          },
-          { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 }
-        );
-      },
-      { enableHighAccuracy: true, timeout: 7000, maximumAge: 30000 }
-    );
+      const acc = coords.accuracy ? ` (±${Math.round(coords.accuracy)}m)` : '';
+      this.showToast(`Real shop GPS detected${acc}`);
+    } catch (err) {
+      this.isLocating.set(false);
+      if (err instanceof GeolocationDetectError && err.code === 'SERVICES_DISABLED') {
+        this.showToast('Phone Location (GPS) is off — turn it on or pick on map.');
+      } else if (err instanceof GeolocationDetectError && err.code === 'PERMISSION_DENIED') {
+        this.showToast('Location permission denied — enable in settings or search/tap map.');
+      } else {
+        this.showToast('Could not detect GPS — search your street above or click the map.');
+      }
+    }
   }
 
   private onPinMoved(lat: number, lng: number, shouldReverse: boolean): void {

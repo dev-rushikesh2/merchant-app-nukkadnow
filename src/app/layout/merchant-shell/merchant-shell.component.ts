@@ -1,4 +1,4 @@
-﻿import { Component, ChangeDetectionStrategy, signal, inject, computed } from '@angular/core';
+﻿import { Component, ChangeDetectionStrategy, OnDestroy, signal, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs';
@@ -6,6 +6,7 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent } from '../topbar/topbar.component';
 import { MerchantBottomNavComponent } from '../bottom-nav/merchant-bottom-nav.component';
 import { MerchantAlertWatcherService } from '../../core/realtime/merchant-alert-watcher.service';
+import { AndroidBackButtonService } from '../../core/navigation/android-back-button.service';
 
 @Component({
   selector: 'merchant-shell',
@@ -127,11 +128,13 @@ import { MerchantAlertWatcherService } from '../../core/realtime/merchant-alert-
   `],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class MerchantShellComponent {
+export class MerchantShellComponent implements OnDestroy {
   private router = inject(Router);
   private readonly alertWatcher = inject(MerchantAlertWatcherService);
+  private readonly backService = inject(AndroidBackButtonService);
   readonly currentUrl = signal<string>(this.router.url || '');
   readonly isMobileMenuOpen = signal<boolean>(false);
+  private readonly unregisterBackHandler: () => void;
 
   constructor() {
     this.router.events.pipe(
@@ -140,6 +143,18 @@ export class MerchantShellComponent {
       this.currentUrl.set(e.urlAfterRedirects || e.url);
       this.isMobileMenuOpen.set(false);
     });
+
+    this.unregisterBackHandler = this.backService.registerHandler(() => {
+      if (this.isMobileMenuOpen()) {
+        this.closeMobileMenu();
+        return true;
+      }
+      return false;
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.unregisterBackHandler();
   }
 
   readonly isAuthOrOnboarding = computed(() => {

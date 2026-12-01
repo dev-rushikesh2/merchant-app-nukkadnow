@@ -1,8 +1,9 @@
-﻿import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
+﻿import { Component, ChangeDetectionStrategy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { MerchantShellComponent } from './layout/merchant-shell/merchant-shell.component';
 import { ToastService } from './core/feedback/toast.service';
+import { AndroidBackButtonService } from './core/navigation/android-back-button.service';
 
 @Component({
   selector: 'merchant-root',
@@ -28,6 +29,12 @@ import { ToastService } from './core/feedback/toast.service';
             <button type="button" class="toast-close" (click)="toastService.dismiss(toast.id); $event.stopPropagation()">×</button>
           </div>
         }
+      </div>
+    }
+
+    @if (backService.exitToastVisible()) {
+      <div class="android-exit-toast" role="status" aria-live="polite">
+        Press back again to exit
       </div>
     }
   `,
@@ -123,9 +130,32 @@ import { ToastService } from './core/feedback/toast.service';
         transform: translateY(0);
       }
     }
+
+    .android-exit-toast {
+      position: fixed;
+      bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 999999;
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.28);
+      pointer-events: none;
+      white-space: nowrap;
+    }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AppComponent {
+export class AppComponent implements OnInit {
   readonly toastService = inject(ToastService);
+  readonly backService = inject(AndroidBackButtonService);
+
+  ngOnInit(): void {
+    this.backService.initialize();
+  }
 }

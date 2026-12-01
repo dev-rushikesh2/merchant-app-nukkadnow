@@ -35,12 +35,18 @@ importers:
       '@capacitor/android':
         specifier: ^6.2.3
         version: 6.2.3(@capacitor/core@6.2.3)
+      '@capacitor/app':
+        specifier: ^6.0.3
+        version: 6.0.3(@capacitor/core@6.2.3)
       '@capacitor/cli':
         specifier: ^6.2.3
         version: 6.2.3(supports-color@8.1.1)
       '@capacitor/core':
         specifier: ^6.2.3
         version: 6.2.3
+      '@capacitor/geolocation':
+        specifier: ^6.1.1
+        version: 6.1.1(@capacitor/core@6.2.3)
       '@capacitor/splash-screen':
         specifier: ^6.0.4
         version: 6.0.4(@capacitor/core@6.2.3)
@@ -782,6 +788,11 @@ packages:
     peerDependencies:
       '@capacitor/core': ^6.2.0
 
+  '@capacitor/app@6.0.3':
+    resolution: {integrity: sha512-4gFUCbcVz0N/YYN32OBFerocWXslIv3Nc90gDiRsBkJc0plwK6kIUT6PKa5WtW2kfhteUeCVXQbvArH2fH+0Ug==}
+    peerDependencies:
+      '@capacitor/core': ^6.0.0
+
   '@capacitor/cli@6.2.3':
     resolution: {integrity: sha512-jqmqpe8K/kdw2/imsii+taG7qsv0bbYKsxwrOfcgPpm+omxBGg4j81Hf9FIvlxB3zV2EAORPBKeUfCkkV+o83A==}
     engines: {node: '>=18.0.0'}
@@ -789,6 +800,11 @@ packages:
 
   '@capacitor/core@6.2.3':
     resolution: {integrity: sha512-zajW/Fu1RFi42CC6KDjjgOIJ57hCl0Mo9FixpWpm6wXYAsFOU04dk+CBLvRt6rtO3sd6Lce4xxu68Pvi1oR99w==}
+
+  '@capacitor/geolocation@6.1.1':
+    resolution: {integrity: sha512-zR24reZqkb9farg+qVqR0+DdDYs05SqkiqxCENoPofk/QWD6AobcHKDZutwifqO66jK2rM0ECo8MvbQv4MUTyA==}
+    peerDependencies:
+      '@capacitor/core': ^6.0.0
 
   '@capacitor/splash-screen@6.0.4':
     resolution: {integrity: sha512-uJXR+28cdaie7zIIUBvgkWgHim6Gr1itJym9voIMTmrjXkOaPtejwxYJsdQWPJz9zgGnSbXuC1mNNibLgv3OpQ==}
@@ -5248,6 +5264,10 @@ snapshots:
     dependencies:
       '@capacitor/core': 6.2.3
 
+  '@capacitor/app@6.0.3(@capacitor/core@6.2.3)':
+    dependencies:
+      '@capacitor/core': 6.2.3
+
   '@capacitor/cli@6.2.3(supports-color@8.1.1)':
     dependencies:
       '@ionic/cli-framework-output': 2.2.8(supports-color@8.1.1)
@@ -5273,6 +5293,10 @@ snapshots:
   '@capacitor/core@6.2.3':
     dependencies:
       tslib: 2.9.1
+
+  '@capacitor/geolocation@6.1.1(@capacitor/core@6.2.3)':
+    dependencies:
+      '@capacitor/core': 6.2.3
 
   '@capacitor/splash-screen@6.0.4(@capacitor/core@6.2.3)':
     dependencies:
