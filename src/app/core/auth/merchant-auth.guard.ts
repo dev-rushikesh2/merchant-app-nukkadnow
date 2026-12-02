@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthStateService, TokenStorageService } from '@nukkadnow/auth-client';
+import { isApprovedMerchantUser } from './merchant-auth.utils';
 
 function isTokenExpired(token: string | null): boolean {
   if (!token) return true;
@@ -30,8 +31,7 @@ export const merchantAuthGuard: CanActivateFn = () => {
 
   const token = tokenStorage.getAccessToken();
   const user = authState.user();
-  const roles = Array.isArray(user?.roles) ? (user.roles as unknown as string[]) : [];
-  const hasRegisteredTenant = !!user?.tenantId && !roles.includes('PENDING_MERCHANT');
+  const hasRegisteredTenant = isApprovedMerchantUser(user);
 
   if (authState.isAuthenticated() && !isTokenExpired(token) && hasRegisteredTenant) {
     return true;

@@ -1,4 +1,4 @@
-﻿import { Component, ChangeDetectionStrategy, OnDestroy, signal, inject, computed } from '@angular/core';
+﻿import { Component, ChangeDetectionStrategy, OnDestroy, signal, inject, computed, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs';
@@ -24,6 +24,7 @@ import { AndroidBackButtonService } from '../../core/navigation/android-back-but
             <merchant-sidebar 
               class="mobile-drawer-sidebar" 
               (close)="closeMobileMenu()" 
+              (switchPin)="openPinSwitcher()"
               (click)="$event.stopPropagation()">
             </merchant-sidebar>
           </div>
@@ -52,7 +53,10 @@ import { AndroidBackButtonService } from '../../core/navigation/android-back-but
     .merchant-layout {
       display: flex;
       min-height: 100vh;
-      background: var(--color-background, #F8FAFC);
+      background:
+        radial-gradient(ellipse 65% 280px at 96% 120px, rgba(254, 215, 170, 0.32) 0%, transparent 65%),
+        radial-gradient(ellipse 75% 320px at 85% 40px, rgba(221, 214, 254, 0.45) 0%, transparent 70%),
+        #F8F7FC;
       position: relative;
     }
 
@@ -132,6 +136,7 @@ export class MerchantShellComponent implements OnDestroy {
   private router = inject(Router);
   private readonly alertWatcher = inject(MerchantAlertWatcherService);
   private readonly backService = inject(AndroidBackButtonService);
+  private readonly topbarRef = viewChild(TopbarComponent);
   readonly currentUrl = signal<string>(this.router.url || '');
   readonly isMobileMenuOpen = signal<boolean>(false);
   private readonly unregisterBackHandler: () => void;
@@ -164,6 +169,11 @@ export class MerchantShellComponent implements OnDestroy {
 
   toggleMobileMenu() {
     this.isMobileMenuOpen.update(v => !v);
+  }
+
+  openPinSwitcher() {
+    this.closeMobileMenu();
+    this.topbarRef()?.openPinSwitcher();
   }
 
   closeMobileMenu() {

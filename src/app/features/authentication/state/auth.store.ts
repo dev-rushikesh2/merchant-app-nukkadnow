@@ -4,6 +4,7 @@ import { TokenStorageService, AuthStateService } from '@nukkadnow/auth-client';
 import { TenantStore } from '../../../core/tenant-context/tenant.store';
 import { OutletSwitcherStore } from '../../../core/outlet-context/outlet-switcher.store';
 import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
+import { isApprovedMerchantUser } from '../../../core/auth/merchant-auth.utils';
 import { Router } from '@angular/router';
 
 @Injectable({ providedIn: 'root' })
@@ -97,8 +98,7 @@ export class AuthStore {
 
     this.api.verifyOtp(this.challengeId(), target, otp).subscribe({
       next: (res) => {
-        const roles = Array.isArray(res?.user?.roles) ? res.user.roles : [];
-        if (!res?.user?.tenantId || roles.includes('PENDING_MERCHANT')) {
+        if (!isApprovedMerchantUser(res?.user)) {
           this.tokenStorage.clear();
           this.authState.logout();
           this.loading.set(false);

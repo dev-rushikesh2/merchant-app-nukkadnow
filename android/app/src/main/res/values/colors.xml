@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#2E1065</color>
-    <color name="colorPrimaryDark">#1E0A47</color>
+    <color name="colorPrimary">#6D28D9</color>
+    <color name="colorPrimaryDark">#F8F7FC</color>
     <color name="colorAccent">#FBBF24</color>
-    <color name="colorBackground">#2E1065</color>
-    <color name="splashBackground">#2E1065</color>
+    <color name="colorBackground">#F8F7FC</color>
+    <color name="splashBackground">#FFFFFF</color>
+    <color name="statusBarBg">#F8F7FC</color>
+    <color name="navBarBg">#FFFFFF</color>
 </resources>

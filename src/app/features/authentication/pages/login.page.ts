@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthStore } from '../state/auth.store';
 import { AuthStateService } from '@nukkadnow/auth-client';
+import { isApprovedMerchantUser } from '../../../core/auth/merchant-auth.utils';
 import { AndroidBackButtonService } from '../../../core/navigation/android-back-button.service';
 
 @Component({
@@ -40,8 +41,7 @@ export class LoginPageComponent implements OnInit, OnDestroy {
 
     this.route.queryParams.subscribe(params => {
       const user = this.authState.user();
-      const roles = Array.isArray(user?.roles) ? (user.roles as unknown as string[]) : [];
-      const hasValidMerchant = this.authState.isAuthenticated() && !!user?.tenantId && !roles.includes('PENDING_MERCHANT');
+      const hasValidMerchant = this.authState.isAuthenticated() && isApprovedMerchantUser(user);
 
       if (params['mode'] === 'login') {
         this.viewMode.set('login');

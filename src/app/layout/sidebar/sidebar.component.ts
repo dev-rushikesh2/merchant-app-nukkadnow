@@ -10,13 +10,7 @@ import { StaffPermissionStore } from '../../core/permissions/staff-permission.st
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-logo-mark">
-          <svg width="28" height="28" viewBox="0 0 40 40" fill="none">
-            <path d="M14 16V12C14 8.686 16.686 6 20 6C23.314 6 26 8.686 26 12V16" stroke="#FF5A1F" stroke-width="3" stroke-linecap="round"/>
-            <path d="M8 16H32L34 23H6L8 16Z" fill="#FF5A1F"/>
-            <rect x="7" y="22" width="26" height="15" rx="5" fill="#2E1065"/>
-            <path d="M20 25C18.343 25 17 26.343 17 28C17 30.5 20 33 20 33C20 33 23 30.5 23 28C23 26.343 21.657 25 20 25Z" fill="#FF5A1F"/>
-            <circle cx="20" cy="28" r="1.5" fill="#FFFFFF"/>
-          </svg>
+          <img src="assets/icons/icon-192x192.png" alt="NukkadNow Merchant" style="width: 30px; height: 30px; border-radius: 8px; object-fit: contain; display: block;" />
         </div>
         <div class="brand-text">
           <span class="brand-name">NukkadNow</span>
@@ -34,6 +28,18 @@ import { StaffPermissionStore } from '../../core/permissions/staff-permission.st
           </div>
         </div>
       }
+
+      <button type="button" class="drawer-pin-btn" (click)="switchPin.emit()">
+        <span class="pin-dot" [class.staff]="permStore.isStaffMode()"></span>
+        <span class="pin-label">
+          @if (permStore.activeTerminalStaff(); as staff) {
+            {{ staff.name }} ({{ staff.role }})
+          } @else {
+            Owner Mode
+          }
+        </span>
+        <span class="pin-badge">Switch PIN</span>
+      </button>
 
       <nav class="nav-menu">
         <div class="nav-section">Operations</div>
@@ -251,6 +257,51 @@ import { StaffPermissionStore } from '../../core/permissions/staff-permission.st
       }
     }
 
+    .drawer-pin-btn {
+      margin: 10px 10px 0;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(139, 92, 246, 0.14);
+      border: 1px solid rgba(167, 139, 250, 0.3);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      color: #F8FAFC;
+      font-size: 0.78rem;
+      font-weight: 600;
+      width: calc(100% - 20px);
+
+      .pin-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #A78BFA;
+        flex-shrink: 0;
+
+        &.staff {
+          background: #10B981;
+        }
+      }
+
+      .pin-label {
+        flex: 1;
+        text-align: left;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .pin-badge {
+        background: rgba(255, 255, 255, 0.14);
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 0.65rem;
+        font-weight: 700;
+        color: #EDE9FE;
+      }
+    }
+
     .nav-menu {
       padding: 12px 10px 48px;
       display: flex;
@@ -301,6 +352,7 @@ import { StaffPermissionStore } from '../../core/permissions/staff-permission.st
 export class SidebarComponent {
   readonly permStore = inject(StaffPermissionStore);
   close = output<void>();
+  switchPin = output<void>();
 
   canAccess(permission: string): boolean {
     if (!this.permStore.isStaffMode()) return true;

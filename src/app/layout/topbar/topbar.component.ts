@@ -30,13 +30,7 @@ import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
         <!-- Mobile Brand Logo -->
         <a routerLink="/dashboard" class="mobile-brand-link">
           <div class="brand-logo-mark">
-            <svg width="28" height="28" viewBox="0 0 40 40" fill="none">
-              <path d="M14 16V12C14 8.686 16.686 6 20 6C23.314 6 26 8.686 26 12V16" stroke="#FF5A1F" stroke-width="3" stroke-linecap="round"/>
-              <path d="M8 16H32L34 23H6L8 16Z" fill="#FF5A1F"/>
-              <rect x="7" y="22" width="26" height="15" rx="5" fill="#2E1065"/>
-              <path d="M20 25C18.343 25 17 26.343 17 28C17 30.5 20 33 20 33C20 33 23 30.5 23 28C23 26.343 21.657 25 20 25Z" fill="#FF5A1F"/>
-              <circle cx="20" cy="28" r="1.5" fill="#FFFFFF"/>
-            </svg>
+            <img src="assets/icons/icon-192x192.png" alt="NukkadNow Merchant" class="brand-logo-img" />
           </div>
           <div class="brand-text-col">
             <span class="brand-title">
@@ -85,7 +79,14 @@ import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
         @if (!permStore.isStaffMode() || permStore.hasPermission('profile:edit')) {
           <a routerLink="/business-profile" class="store-avatar-link" aria-label="Shop Profile">
             <div class="store-avatar-circle">
-              <span class="store-icon">🏪</span>
+              <svg width="22" height="22" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <path d="M5 14L8 7H28L31 14" fill="#F97316"/>
+                <path d="M9 7H14L13 14H7.5L9 7ZM19.5 7H24.5L25.5 14H20L19.5 7Z" fill="#FFF7ED"/>
+                <path d="M5 14a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0H5Z" fill="#EA580C"/>
+                <rect x="7" y="16" width="22" height="14" rx="2" fill="#FEF3C7" stroke="#D97706" stroke-width="1.4"/>
+                <rect x="10.5" y="19" width="7" height="6" rx="1" fill="#BAE6FD" stroke="#0284C7" stroke-width="1.2"/>
+                <rect x="20" y="19" width="6" height="11" rx="1" fill="#F59E0B" stroke="#B45309" stroke-width="1.2"/>
+              </svg>
             </div>
           </a>
         }
@@ -192,23 +193,24 @@ import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
   `,
   styles: [`
     .topbar {
-      height: var(--topbar-height, 64px);
-      background: #FFFFFF;
-      border-bottom: 1px solid var(--color-border-purple, #EDE9FE);
-      padding: 0 clamp(12px, 2.5vw, 24px);
+      height: var(--topbar-height, 60px);
+      background: rgba(255, 255, 255, 0.72);
+      border-bottom: 1px solid rgba(237, 233, 254, 0.45);
+      backdrop-filter: blur(10px);
+      padding: 0 clamp(12px, 3vw, 24px);
       display: flex;
       align-items: center;
       justify-content: space-between;
       position: sticky;
       top: 0;
       z-index: 80;
-      backdrop-filter: blur(8px);
     }
 
     .left-section {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+      min-width: 0;
     }
 
     .mobile-hamburger-btn {
@@ -218,7 +220,8 @@ import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
       color: var(--nn-purple-950, #1E1B4B);
       cursor: pointer;
       padding: 4px;
-      border-radius: 6px;
+      border-radius: 8px;
+      flex-shrink: 0;
 
       @media (max-width: 767px) {
         display: flex;
@@ -237,10 +240,28 @@ import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
         display: flex;
       }
 
+      .brand-logo-img {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        object-fit: contain;
+        display: block;
+      }
+
+      .brand-text-col {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        line-height: 1;
+        gap: 2px;
+      }
+
       .brand-title {
-        font-size: 1.05rem;
-        font-weight: 800;
+        font-size: 1rem;
+        font-weight: 900;
+        font-style: italic;
         letter-spacing: -0.02em;
+        line-height: 1.05;
 
         .brand-nukkad {
           color: var(--nn-purple-800, #2E1065);
@@ -252,13 +273,13 @@ import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
       }
 
       .brand-badge {
-        background: var(--nn-purple-600, #6D28D9);
+        background: linear-gradient(135deg, #5B21B6 0%, #6D28D9 100%);
         color: #FFFFFF;
-        font-size: 0.65rem;
+        font-size: 0.6rem;
         font-weight: 700;
-        padding: 2px 6px;
+        padding: 2px 9px;
         border-radius: 9999px;
-        margin-left: 4px;
+        letter-spacing: 0.01em;
       }
     }
 
@@ -301,6 +322,10 @@ import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
       font-weight: 700;
       cursor: pointer;
 
+      @media (max-width: 767px) {
+        display: none;
+      }
+
       &:hover {
         background: #EDE9FE;
       }
@@ -339,28 +364,29 @@ import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
     }
 
     .icon-action-btn {
-      width: 36px;
-      height: 36px;
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
-      background: #F8FAFC;
-      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
+      border: 1px solid #EDE9FE;
+      box-shadow: 0 2px 8px rgba(109, 40, 217, 0.08);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #475569;
+      color: #1E1B4B;
       text-decoration: none;
       position: relative;
       transition: background 0.15s ease;
 
       &:hover {
-        background: #F1F5F9;
+        background: #F5F3FF;
         color: var(--nn-purple-600, #6D28D9);
       }
 
       .notification-red-dot {
         position: absolute;
         top: 6px;
-        right: 6px;
+        right: 7px;
         width: 8px;
         height: 8px;
         border-radius: 50%;
@@ -373,18 +399,15 @@ import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
       text-decoration: none;
 
       .store-avatar-circle {
-        width: 36px;
-        height: 36px;
+        width: 38px;
+        height: 38px;
         border-radius: 50%;
-        background: #FAF5FF;
-        border: 1.5px solid var(--nn-purple-200, #DDD6FE);
+        background: #FFFFFF;
+        border: 1px solid #EDE9FE;
+        box-shadow: 0 2px 8px rgba(109, 40, 217, 0.08);
         display: flex;
         align-items: center;
         justify-content: center;
-
-        .store-icon {
-          font-size: 1.1rem;
-        }
       }
     }
 
