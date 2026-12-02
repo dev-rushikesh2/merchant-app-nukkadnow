@@ -1,11 +1,13 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { NotificationCategory, NotificationItem, NotificationPreferences } from '../models/notifications-view.model';
 import { AudioAlertService } from '../../../core/realtime/audio-alert.service';
+import { MerchantPushNotificationService } from '../../../core/push/push-notification.service';
 import { NotificationsApi } from '../data-access/notifications.api';
 
 @Injectable()
 export class NotificationsStore {
   private audio = inject(AudioAlertService);
+  private pushService = inject(MerchantPushNotificationService);
   private api = inject(NotificationsApi);
 
   readonly notifications = signal<NotificationItem[]>([]);
@@ -14,13 +16,11 @@ export class NotificationsStore {
     return {
       soundChimeEnabled: soundPrefs.orderSoundEnabled,
       otherNotificationSoundEnabled: soundPrefs.notificationSoundEnabled,
-      pushNotificationsEnabled: this.pushEnabled(),
+      pushNotificationsEnabled: this.pushService.pushEnabled(),
       smsCustomerAlerts: true,
       highPriorityOrderChime: soundPrefs.orderSoundEnabled,
     };
   });
-
-  private readonly pushEnabled = signal<boolean>(true);
 
   readonly unreadCount = computed(() => {
     return this.notifications().filter(n => !n.isRead).length;
@@ -56,6 +56,7 @@ export class NotificationsStore {
     this.notifications.update(list =>
       list.map(n => ({ ...n, isRead: true }))
     );
+    this.api.markAllRead().subscribe();
   }
 
   testOrderSound(): void {
@@ -79,7 +80,12 @@ export class NotificationsStore {
   }
 
   togglePush(): void {
-    this.pushEnabled.update(v => !v);
+    this.pushService.setPushEnabled(!this.pushService.pushEnabled());
+  }
+
+  async sendTestPush(): Promise<void> {
+    await this.pushService.dispatchTestPush();
+    setTimeout(() => this.loadNotifications(), 500);
   }
 
   pushNotification(item: NotificationItem): void {

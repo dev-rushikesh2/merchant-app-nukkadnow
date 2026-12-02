@@ -13,4 +13,10 @@ export class NotificationsApi {
       catchError(() => of([]))
     );
   }
+
+  markAllRead(): Observable<any> {
+    return this.http.patch<any>(`${this.baseUrl}/read-all`, {}).pipe(
+      catchError(() => of({ success: true }))
+    );
+  }
 }

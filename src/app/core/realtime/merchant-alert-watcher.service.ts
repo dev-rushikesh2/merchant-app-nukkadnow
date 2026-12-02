@@ -5,6 +5,7 @@ import { MerchantAuthStore } from '../auth/merchant-auth.store';
 import { OutletSwitcherStore } from '../outlet-context/outlet-switcher.store';
 import { ToastService } from '../feedback/toast.service';
 import { MerchantRealtimeService } from './merchant-realtime.service';
+import { MerchantPushNotificationService } from '../push/push-notification.service';
 import { OrderInboxApi } from '../../features/order-inbox/data-access/order-inbox.api';
 import { NotificationsApi } from '../../features/notifications/data-access/notifications.api';
 
@@ -21,6 +22,7 @@ export class MerchantAlertWatcherService {
   private readonly outletStore = inject(OutletSwitcherStore);
   private readonly tokenStorage = inject(TokenStorageService);
   private readonly realtime = inject(MerchantRealtimeService);
+  private readonly pushService = inject(MerchantPushNotificationService);
   private readonly toast = inject(ToastService);
   private readonly ordersApi = inject(OrderInboxApi);
   private readonly notificationsApi = inject(NotificationsApi);
@@ -60,6 +62,7 @@ export class MerchantAlertWatcherService {
     this.notificationsSeeded = false;
     this.seenOrderIds.clear();
     this.seenNotificationIds.clear();
+    void this.pushService.autoRegisterIfGranted();
 
     try {
       this.wsSub = this.realtime.connectOrderInbox(outletId).subscribe({
@@ -100,7 +103,9 @@ export class MerchantAlertWatcherService {
 
       this.realtime.notifyOrderReceived();
       const orderNum = event.data.orderNumber ? `#${event.data.orderNumber}` : '';
-      this.toast.show(`New order ${orderNum} received!`.trim(), 'success');
+      const title = `New order ${orderNum} received!`.trim();
+      this.toast.show(title, 'success');
+      void this.pushService.showSystemNotification(title, 'Tap to open Order Inbox and confirm prep time.', '/order-inbox');
       return;
     }
 
@@ -113,10 +118,14 @@ export class MerchantAlertWatcherService {
       const category = String(payload.category || payload.type || '').toUpperCase();
       if (category.includes('ORDER')) {
         this.realtime.notifyOrderReceived();
-        this.toast.show(payload.title || 'New customer order received!', 'success');
+        const title = payload.title || 'New customer order received!';
+        this.toast.show(title, 'success');
+        void this.pushService.showSystemNotification(title, payload.message || 'Check Order Inbox for details.', '/order-inbox');
       } else {
         this.realtime.notifyGeneralNotification();
-        this.toast.show(payload.title || 'New merchant notification received.', 'info');
+        const title = payload.title || 'New merchant notification received.';
+        this.toast.show(title, 'info');
+        void this.pushService.showSystemNotification(title, payload.message || '', '/notifications');
       }
     }
   }
@@ -173,7 +182,9 @@ export class MerchantAlertWatcherService {
     if (triggeredOrder) {
       this.realtime.notifyOrderReceived();
       const orderNum = triggeredOrder.orderNumber ? `#${triggeredOrder.orderNumber}` : '';
-      this.toast.show(`New order ${orderNum} received!`.trim(), 'success');
+      const title = `New order ${orderNum} received!`.trim();
+      this.toast.show(title, 'success');
+      void this.pushService.showSystemNotification(title, 'Open Order Inbox to review items and accept.', '/order-inbox');
     }
   }
 
@@ -207,10 +218,14 @@ export class MerchantAlertWatcherService {
     if (hasOrderAlert) {
       this.realtime.notifyOrderReceived();
       const orderItem = freshUnread.find((n) => String(n?.category || n?.type || '').toUpperCase().includes('ORDER'));
-      this.toast.show(orderItem?.title || 'New customer order received!', 'success');
+      const title = orderItem?.title || 'New customer order received!';
+      this.toast.show(title, 'success');
+      void this.pushService.showSystemNotification(title, orderItem?.message || 'Check Order Inbox.', '/order-inbox');
     } else {
       this.realtime.notifyGeneralNotification();
-      this.toast.show(freshUnread[0]?.title || 'New notification received.', 'info');
+      const title = freshUnread[0]?.title || 'New notification received.';
+      this.toast.show(title, 'info');
+      void this.pushService.showSystemNotification(title, freshUnread[0]?.message || '', '/notifications');
     }
   }
 }

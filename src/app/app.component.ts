@@ -4,6 +4,8 @@ import { RouterOutlet } from '@angular/router';
 import { MerchantShellComponent } from './layout/merchant-shell/merchant-shell.component';
 import { ToastService } from './core/feedback/toast.service';
 import { AndroidBackButtonService } from './core/navigation/android-back-button.service';
+import { MerchantPushNotificationService } from './core/push/push-notification.service';
+import { MerchantAlertWatcherService } from './core/realtime/merchant-alert-watcher.service';
 
 @Component({
   selector: 'merchant-root',
@@ -154,8 +156,11 @@ import { AndroidBackButtonService } from './core/navigation/android-back-button.
 export class AppComponent implements OnInit {
   readonly toastService = inject(ToastService);
   readonly backService = inject(AndroidBackButtonService);
+  readonly pushService = inject(MerchantPushNotificationService);
+  readonly alertWatcher = inject(MerchantAlertWatcherService);
 
   ngOnInit(): void {
     this.backService.initialize();
+    void this.pushService.autoRegisterIfGranted();
   }
 }

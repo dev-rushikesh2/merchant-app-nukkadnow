@@ -18,6 +18,17 @@ The standalone web and mobile merchant management application for NukkadNow quic
 
 ## 📋 Comprehensive Changelog & Architectural Log
 
+### [Release: 2026-12-02] — Multi-Role Approval Login Fix, Master Catalog Setup, Topbar Wave Header & Light Android Theme
+
+- **Approved Merchant OTP Login Fix ([merchant-auth.utils.ts](file:///C:/Nukkadnow/merchant-app-nukkadnow/src/app/core/auth/merchant-auth.utils.ts)):**
+  - Fixed login rejection for approved merchants holding both `MERCHANT_OWNER` (or outlet assignment) and a residual `PENDING_MERCHANT` role via centralized `isApprovedMerchantUser()` checks in `login.page.ts`, `verify-otp.page.html`, `merchant-auth.guard.ts`, and `auth.store.ts`.
+- **Master Catalog Starter Pack Adoption ([master-catalog-setup.page.ts](file:///C:/Nukkadnow/merchant-app-nukkadnow/src/app/features/catalogue/pages/master-catalog-setup.page.ts)):**
+  - Added fast merchant onboarding wizard to preview and bulk-adopt store-type Master Catalog templates populated with verified Unsplash product imagery.
+- **Merchant Header & Hero Wave Redesign (`topbar.component.ts`, `sidebar.component.ts`, `dashboard-list.page.scss`):**
+  - Updated Merchant topbar navigation, owner/staff mode indicators, and dashboard hero greeting header with purple-to-amber wave aesthetic.
+- **QR Ordering, Staff PIN, Sound Alerts & Light Android Theme (`MainActivity.java`, `values*/styles.xml`):**
+  - Added storefront QR poster downloads, permission-gated staff PIN role switching, customizable dual-chime sound alerts, `@capacitor/geolocation`, `android-back-button.service.ts`, light status/navigation bar system chrome, production Dockerfile/Nginx/CI workflow, and updated Merchant launcher/splash assets.
+
 ### [Release: 2026-11-19] — Android Native APK & Mandatory Splash / Authentication Gate
 - **Capacitor 6 Android Integration:** Configured `@capacitor/core`, `@capacitor/cli`, `@capacitor/android`, and `@capacitor/splash-screen` with `appId: com.nukkadnow.merchant`.
 - **Mandatory Splash Screen & Auth Gate:**

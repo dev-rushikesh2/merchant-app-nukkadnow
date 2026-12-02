@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { NotificationsStore } from '../state/notifications.store';
 import { NetworkSyncService } from '../../../core/network/network-sync.service';
+import { MerchantPushNotificationService } from '../../../core/push/push-notification.service';
 
 @Component({
   selector: 'merchant-notifications-list-page',
@@ -16,6 +17,7 @@ import { NetworkSyncService } from '../../../core/network/network-sync.service';
 export class NotificationsListPageComponent {
   readonly store = inject(NotificationsStore);
   readonly network = inject(NetworkSyncService);
+  readonly pushService = inject(MerchantPushNotificationService);
   private router = inject(Router);
 
   readonly isTestingChime = signal<boolean>(false);
@@ -35,6 +37,10 @@ export class NotificationsListPageComponent {
 
   testChime(): void {
     this.testOrderSound();
+  }
+
+  async testPushAlert(): Promise<void> {
+    await this.store.sendTestPush();
   }
 
   pilotChecklist = [

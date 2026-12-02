@@ -42,6 +42,14 @@
       <button 
         type="button" 
         class="btn-secondary" 
+        [disabled]="pushService.isTesting()"
+        (click)="testPushAlert()">
+        <span class="btn-icon">📲</span>
+        <span>{{ pushService.isTesting() ? 'Sending Push...' : 'Test Push Alert' }}</span>
+      </button>
+      <button 
+        type="button" 
+        class="btn-secondary" 
         (click)="store.markAllRead()">
         Mark All Read
       </button>
@@ -143,8 +151,15 @@
 
           <div class="pref-row" (click)="store.togglePush()">
             <div class="pref-text">
-              <span class="pref-title">Background Push Notifications</span>
-              <span class="pref-desc">Receive immediate alerts even when your phone screen is locked or browser is minimized.</span>
+              <span class="pref-title">
+                Background Push Notifications
+                @if (pushService.isSubscribed()) {
+                  <span>(Active ✅)</span>
+                } @else if (pushService.permission() === 'denied') {
+                  <span>(Blocked in Settings)</span>
+                }
+              </span>
+              <span class="pref-desc">Receive immediate device alerts even when your phone screen is locked or browser is minimized.</span>
             </div>
             <div class="switch-toggle" [class.checked]="store.preferences().pushNotificationsEnabled">
               <span class="switch-thumb"></span>

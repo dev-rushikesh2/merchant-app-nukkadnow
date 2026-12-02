@@ -35,6 +35,7 @@ interface MasterTemplateRow {
   subCategory?: string;
   searchAliases: string[];
   emoji?: string;
+  imageUrl?: string;
   alreadyInOutlet: boolean;
   selected: boolean;
   variants: EditableVariantRow[];
@@ -131,7 +132,11 @@ interface MasterTemplateRow {
                     [disabled]="item.alreadyInOutlet"
                     [ngModel]="item.selected"
                     (ngModelChange)="toggleItemSelection(item.id, $event)" />
-                  <span class="item-emoji">{{ item.emoji || '📦' }}</span>
+                  @if (item.imageUrl) {
+                    <img [src]="item.imageUrl" [alt]="item.name" class="item-thumb" loading="lazy" />
+                  } @else {
+                    <span class="item-emoji">{{ item.emoji || '📦' }}</span>
+                  }
                   <div class="item-title-block">
                     <div class="title-line">
                       <strong>{{ item.name }}</strong>
@@ -344,6 +349,7 @@ interface MasterTemplateRow {
       input[type="checkbox"] { width: 18px; height: 18px; accent-color: #6D28D9; }
     }
     .item-emoji { font-size: 24px; }
+    .item-thumb { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; flex-shrink: 0; border: 1px solid #EDE9FE; background: #F8FAFC; }
     .item-title-block { display: flex; flex-direction: column; gap: 2px; }
     .title-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; strong { font-size: 14px; color: #0F172A; } }
     .item-cat { font-size: 12px; color: #64748B; }
@@ -538,6 +544,7 @@ export class MasterCatalogSetupPageComponent implements OnInit {
           subCategory: t.subCategory,
           searchAliases: t.searchAliases || [],
           emoji: t.emoji,
+          imageUrl: t.imageUrl,
           alreadyInOutlet: Boolean(t.alreadyInOutlet),
           selected: false,
           variants: (t.variants || []).map((v: any) => ({
