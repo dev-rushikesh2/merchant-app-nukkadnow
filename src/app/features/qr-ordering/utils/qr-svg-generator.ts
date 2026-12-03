@@ -2,13 +2,18 @@ import * as QRCode from 'qrcode';
 
 export function getCustomerStorefrontBaseUrl(): string {
   if (typeof window !== 'undefined') {
-    const { hostname, protocol } = window.location;
-    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    const { hostname, port, protocol } = window.location;
+    if ((hostname === 'localhost' || hostname === '127.0.0.1') && (port === '4200' || port === '4400')) {
       return `${protocol}//${hostname}:4300`;
     }
-    return window.location.origin;
+    if (hostname.includes('partner.nukkadnow.rushi.cloud')) {
+      return 'https://user.nukkadnow.rushi.cloud';
+    }
+    if (hostname === 'localhost' && protocol === 'https:') {
+      return 'https://user.nukkadnow.rushi.cloud';
+    }
   }
-  return 'http://localhost:4300';
+  return 'https://user.nukkadnow.rushi.cloud';
 }
 
 export function buildCustomerOrderUrl(outletId: string, sourceTag: string): string {
