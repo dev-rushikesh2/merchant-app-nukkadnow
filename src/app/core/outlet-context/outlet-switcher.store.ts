@@ -55,7 +55,7 @@ export class OutletSwitcherStore {
         name,
         locality,
         address,
-        pincode: '440010',
+        pincode: '',
         status: 'OPEN',
         activeOrdersCount: 0,
         weeklySchedule: DEFAULT_SCHEDULE

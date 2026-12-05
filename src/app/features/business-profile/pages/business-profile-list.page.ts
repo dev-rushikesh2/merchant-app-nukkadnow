@@ -51,7 +51,7 @@ export class BusinessProfileListPageComponent implements OnInit, OnDestroy {
   readonly locality = signal<string>('');
   readonly city = signal<string>('');
   readonly pincode = signal<string>('');
-  readonly mapCoordinates = signal<{ lat: number; lng: number }>({ lat: 20.9281, lng: 77.7526 });
+  readonly mapCoordinates = signal<{ lat: number; lng: number } | null>(null);
   private loadedCoords: { lat: number; lng: number } | null = null;
   readonly gstin = signal<string>('');
   readonly fssai = signal<string>('');
@@ -172,16 +172,16 @@ export class BusinessProfileListPageComponent implements OnInit, OnDestroy {
 
     this.mapCoordinates.set({ lat: addr.lat, lng: addr.lng });
 
-    if ((movedFromInitial || !this.locality().trim()) && addr.locality) {
+    if ((addr.explicit || movedFromInitial || !this.locality().trim()) && addr.locality) {
       this.locality.set(addr.locality);
     }
-    if ((movedFromInitial || !this.city().trim()) && addr.city) {
+    if ((addr.explicit || movedFromInitial || !this.city().trim()) && addr.city) {
       this.city.set(addr.city);
     }
-    if ((movedFromInitial || !this.pincode().trim()) && addr.pincode) {
+    if ((addr.explicit || movedFromInitial || !this.pincode().trim()) && addr.pincode) {
       this.pincode.set(addr.pincode);
     }
-    if ((movedFromInitial || !this.addressStreet().trim()) && addr.fullAddress) {
+    if ((addr.explicit || movedFromInitial || !this.addressStreet().trim()) && addr.fullAddress) {
       this.addressStreet.set(addr.fullAddress);
     }
   }

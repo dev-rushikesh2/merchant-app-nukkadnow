@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
-import { Geolocation } from '@capacitor/geolocation';
+import { Geolocation, Position } from '@capacitor/geolocation';
 
 export interface Coordinates {
   latitude: number;
@@ -24,6 +24,10 @@ export class GeolocationDetectError extends Error {
   }
 }
 
+const TARGET_GPS_ACCURACY_M = 25;
+const REFINE_THRESHOLD_M = 40;
+const REFINE_WINDOW_MS = 2500;
+
 @Injectable({ providedIn: 'root' })
 export class GeolocationService {
   private currentCoords = signal<Coordinates | null>(null);
@@ -44,7 +48,7 @@ export class GeolocationService {
       throw this.classifyNativeError(err);
     }
 
-    if (status.location !== 'granted' && status.coarseLocation !== 'granted') {
+    if (status.location !== 'granted') {
       try {
         status = await Geolocation.requestPermissions({
           permissions: ['location', 'coarseLocation'],
@@ -61,24 +65,31 @@ export class GeolocationService {
       );
     }
 
-    const preferHighAccuracy = status.location === 'granted';
     try {
-      const pos = await Geolocation.getCurrentPosition({
-        enableHighAccuracy: preferHighAccuracy,
-        timeout: 10000,
-        maximumAge: 30000,
+      const initial = await Geolocation.getCurrentPosition({
+        enableHighAccuracy: true,
+        timeout: 12000,
+        maximumAge: 0,
       });
-      return this.saveCoords(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+
+      const acc = initial.coords.accuracy ?? 999;
+      if (acc <= REFINE_THRESHOLD_M) {
+        return this.saveCoords(initial.coords.latitude, initial.coords.longitude, initial.coords.accuracy);
+      }
+
+      const refined = await this.refineNativeFix(initial);
+      return this.saveCoords(refined.coords.latitude, refined.coords.longitude, refined.coords.accuracy);
     } catch (err) {
       const classified = this.classifyNativeError(err);
       if (classified.code === 'PERMISSION_DENIED' || classified.code === 'SERVICES_DISABLED') {
         throw classified;
       }
+      // Last-resort indoor network fallback only if high-accuracy GPS failed
       try {
         const fallbackPos = await Geolocation.getCurrentPosition({
           enableHighAccuracy: false,
-          timeout: 10000,
-          maximumAge: 120000,
+          timeout: 7000,
+          maximumAge: 15000,
         });
         return this.saveCoords(
           fallbackPos.coords.latitude,
@@ -91,6 +102,51 @@ export class GeolocationService {
     }
   }
 
+  private refineNativeFix(initial: Position): Promise<Position> {
+    return new Promise((resolve) => {
+      let best: Position = initial;
+      let settled = false;
+      let watchId: string | undefined;
+
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        if (watchId !== undefined) {
+          Geolocation.clearWatch({ id: watchId }).catch(() => {});
+        }
+        resolve(best);
+      };
+
+      const timer = setTimeout(finish, REFINE_WINDOW_MS);
+
+      Geolocation.watchPosition(
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+        (pos) => {
+          if (!pos || settled) return;
+          const curAcc = pos.coords.accuracy ?? 999;
+          const bestAcc = best.coords.accuracy ?? 999;
+          if (curAcc < bestAcc) {
+            best = pos;
+          }
+          if (curAcc <= TARGET_GPS_ACCURACY_M) {
+            clearTimeout(timer);
+            finish();
+          }
+        }
+      )
+        .then((id) => {
+          watchId = id;
+          if (settled) {
+            Geolocation.clearWatch({ id }).catch(() => {});
+          }
+        })
+        .catch(() => {
+          clearTimeout(timer);
+          finish();
+        });
+    });
+  }
+
   private detectBrowserLocation(): Promise<Coordinates> {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) {
@@ -98,19 +154,62 @@ export class GeolocationService {
         return;
       }
 
-      const onSuccess = (pos: GeolocationPosition) => {
-        resolve(this.saveCoords(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy));
-      };
-
       navigator.geolocation.getCurrentPosition(
-        onSuccess,
+        (pos) => {
+          const acc = pos.coords.accuracy ?? 999;
+          if (acc <= REFINE_THRESHOLD_M || !navigator.geolocation.watchPosition) {
+            resolve(this.saveCoords(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy));
+            return;
+          }
+
+          let best = pos;
+          let settled = false;
+          let watchId = 0;
+
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            if (watchId) {
+              navigator.geolocation.clearWatch(watchId);
+            }
+            resolve(this.saveCoords(best.coords.latitude, best.coords.longitude, best.coords.accuracy));
+          };
+
+          const timer = setTimeout(finish, REFINE_WINDOW_MS);
+          watchId = navigator.geolocation.watchPosition(
+            (nextPos) => {
+              const curAcc = nextPos.coords.accuracy ?? 999;
+              const bestAcc = best.coords.accuracy ?? 999;
+              if (curAcc < bestAcc) {
+                best = nextPos;
+              }
+              if (curAcc <= TARGET_GPS_ACCURACY_M) {
+                clearTimeout(timer);
+                finish();
+              }
+            },
+            () => {
+              clearTimeout(timer);
+              finish();
+            },
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+          );
+        },
         (err) => {
           if (err.code === err.PERMISSION_DENIED) {
             reject(new GeolocationDetectError('PERMISSION_DENIED', err.message));
             return;
           }
           navigator.geolocation.getCurrentPosition(
-            onSuccess,
+            (fallbackPos) => {
+              resolve(
+                this.saveCoords(
+                  fallbackPos.coords.latitude,
+                  fallbackPos.coords.longitude,
+                  fallbackPos.coords.accuracy
+                )
+              );
+            },
             (fallbackErr) => {
               const code: GeolocationErrorCode =
                 fallbackErr.code === fallbackErr.PERMISSION_DENIED
@@ -120,10 +219,10 @@ export class GeolocationService {
                     : 'UNAVAILABLE';
               reject(new GeolocationDetectError(code, fallbackErr.message));
             },
-            { timeout: 10000, enableHighAccuracy: false, maximumAge: 120000 }
+            { timeout: 7000, enableHighAccuracy: false, maximumAge: 15000 }
           );
         },
-        { timeout: 8000, enableHighAccuracy: true, maximumAge: 30000 }
+        { timeout: 12000, enableHighAccuracy: true, maximumAge: 0 }
       );
     });
   }

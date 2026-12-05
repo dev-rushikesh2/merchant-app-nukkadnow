@@ -5,7 +5,7 @@ const DEFAULT_CONFIG: DeliverySettingsConfig = {
   enabled: true,
   zoneType: 'RADIUS',
   radiusKm: 5.0,
-  whitelistedPincodes: ['440010', '440012', '440015', '440022'],
+  whitelistedPincodes: [],
   minOrderAmountPaise: 15000,
   baseDeliveryFeePaise: 3000,
   freeDeliveryThresholdPaise: 40000,

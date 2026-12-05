@@ -83,7 +83,7 @@ export class BusinessRegistrationStore {
     city: '',
     locality: '',
     fullAddress: '',
-    coordinates: { lat: 20.7002, lng: 77.0082 },
+    coordinates: null,
     homeBusinessPrivacy: false
   });
 
@@ -188,7 +188,7 @@ export class BusinessRegistrationStore {
   });
   readonly isStep3Valid = computed(() => {
     const l = this.location();
-    return l.pincode.trim().length >= 6 && l.fullAddress.trim().length > 0;
+    return l.pincode.trim().length >= 6 && l.fullAddress.trim().length > 0 && !!l.coordinates;
   });
   readonly isStep4Valid = computed(() => {
     return this.hours().days.some(d => d.isOpen);
@@ -414,8 +414,8 @@ export class BusinessRegistrationStore {
       city: this.location().city,
       locality: this.location().locality,
       fullAddress: this.location().fullAddress,
-      latitude: this.location().coordinates.lat,
-      longitude: this.location().coordinates.lng,
+      latitude: this.location().coordinates?.lat ?? undefined,
+      longitude: this.location().coordinates?.lng ?? undefined,
       homeBusinessPrivacy: this.location().homeBusinessPrivacy,
       scheduleMode: this.hours().scheduleMode,
       operatingHours: this.hours().days.map(d => ({

@@ -29,6 +29,7 @@ export interface ResolvedShopAddress {
   state: string;
   pincode: string;
   fullAddress: string;
+  explicit?: boolean;
 }
 
 @Component({
@@ -69,12 +70,23 @@ export interface ResolvedShopAddress {
         }
       </div>
 
+      <!-- Swiggy-Style Fixed Center Teardrop Pin -->
+      <div class="swiggy-center-pin" [class.lifting]="isMapMoving()" aria-hidden="true">
+        <div class="pin-tooltip">
+          {{ homeBusinessPrivacy() ? '🛡️ Approx. ~500m Zone' : (isMapMoving() ? 'Move map to adjust pin' : 'Shop doorstep pin') }}
+        </div>
+        <div class="teardrop-head" [class.privacy]="homeBusinessPrivacy()">
+          <div class="teardrop-inner-dot"></div>
+        </div>
+        <div class="pin-ground-shadow"></div>
+      </div>
+
       <!-- Floating Controls Top-Right -->
       <div class="map-overlay-controls">
         <button
           type="button"
           class="map-control-btn gps-pill-btn"
-          (click)="triggerLocate()"
+          (click)="triggerLocate(false)"
           [title]="'Detect Real Shop GPS Location'"
           aria-label="Detect current GPS location">
           <span>{{ isLocating() ? '⏳' : '🎯' }}</span>
@@ -93,16 +105,22 @@ export interface ResolvedShopAddress {
           <div class="strip-privacy-indicator">
             <span class="shield-icon">🛡️</span>
             <div class="strip-text">
-              <span class="badge-title">Home Privacy Mode Active ({{ resolvedSummary() }})</span>
-              <span class="badge-sub">Customers only see approximate ~500m zone. Exact address hidden.</span>
+              <span class="badge-title">Home Privacy Mode Active · {{ resolvedSummary() }}</span>
+              <span class="badge-sub">Customers only see approximate ~500m zone. Exact street hidden.</span>
             </div>
           </div>
         } @else {
           <div class="strip-coords-indicator">
             <span class="pin-icon">📍</span>
             <div class="strip-text">
-              <span class="badge-title">{{ shopName() }} · {{ resolvedSummary() }}</span>
-              <span class="badge-sub">{{ currentLat().toFixed(4) }}° N, {{ currentLng().toFixed(4) }}° E (Tap map or drag pin to set exact shop doorstep)</span>
+              <span class="badge-title">{{ shopName() || 'My Shop' }} · {{ resolvedSummary() }}</span>
+              <span class="badge-sub">
+                @if (hasValidCoords()) {
+                  {{ currentLat().toFixed(5) }}° N, {{ currentLng().toFixed(5) }}° E · Move map to fine-tune pin
+                } @else {
+                  Tap "Use Shop GPS" or search your street above to auto-fill address
+                }
+              </span>
             </div>
           </div>
         }
@@ -124,7 +142,7 @@ export interface ResolvedShopAddress {
 
     .map-wrapper {
       width: 100%;
-      height: 310px;
+      height: 330px;
       border-radius: 16px;
       overflow: hidden;
       position: relative;
@@ -143,7 +161,7 @@ export interface ResolvedShopAddress {
       position: absolute;
       top: 10px;
       left: 10px;
-      right: 145px;
+      right: 138px;
       z-index: 450;
     }
 
@@ -212,6 +230,68 @@ export interface ResolvedShopAddress {
         strong { font-size: 12.5px; color: #0F172A; }
         small { font-size: 11px; color: #64748B; }
       }
+    }
+
+    .swiggy-center-pin {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -100%);
+      z-index: 410;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 150ms ease;
+
+      &.lifting {
+        transform: translate(-50%, -118%) scale(1.06);
+        .pin-ground-shadow { transform: scale(0.7); opacity: 0.35; }
+      }
+    }
+
+    .pin-tooltip {
+      background: #1e293b;
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 7px;
+      white-space: nowrap;
+      margin-bottom: 4px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .teardrop-head {
+      width: 30px;
+      height: 30px;
+      background: #fc8019;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 5px 12px rgba(252, 128, 25, 0.45);
+      border: 2.5px solid #ffffff;
+
+      &.privacy { background: #C2410C; }
+    }
+
+    .teardrop-inner-dot {
+      width: 10px;
+      height: 10px;
+      background: #ffffff;
+      border-radius: 50%;
+      transform: rotate(45deg);
+    }
+
+    .pin-ground-shadow {
+      width: 11px;
+      height: 4px;
+      background: rgba(15, 23, 42, 0.45);
+      border-radius: 50%;
+      margin-top: 3px;
+      transition: transform 150ms ease, opacity 150ms ease;
     }
 
     .map-overlay-controls {
@@ -328,45 +408,6 @@ export interface ResolvedShopAddress {
       font-weight: 700;
       white-space: nowrap;
     }
-
-    ::ng-deep {
-      .nn-leaflet-marker { background: transparent; border: none; }
-      .nn-pin-bubble {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        transform: translate(-50%, -100%);
-      }
-      .nn-pin-head {
-        background: #EA580C;
-        color: #FFFFFF;
-        padding: 4px 10px;
-        border-radius: 20px;
-        font-size: 11px;
-        font-weight: 700;
-        white-space: nowrap;
-        box-shadow: 0 3px 10px rgba(234, 88, 12, 0.4);
-        border: 2px solid #FFFFFF;
-      }
-      .nn-pin-point {
-        width: 0; height: 0;
-        border-left: 6px solid transparent;
-        border-right: 6px solid transparent;
-        border-top: 8px solid #EA580C;
-      }
-      .nn-privacy-center-tag {
-        transform: translate(-50%, -50%);
-        background: #C2410C;
-        color: #FFFFFF;
-        padding: 4px 10px;
-        border-radius: 14px;
-        font-size: 11px;
-        font-weight: 700;
-        white-space: nowrap;
-        border: 2px solid #FFFFFF;
-      }
-    }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -379,14 +420,16 @@ export class MapPickerPreviewComponent implements AfterViewInit, OnDestroy {
   shopName = input<string>('My Shop');
   locality = input<string>('');
   city = input<string>('');
-  coordinates = input<{ lat: number; lng: number }>({ lat: 20.9281, lng: 77.7526 });
+  coordinates = input<{ lat: number; lng: number } | null>(null);
   homeBusinessPrivacy = input<boolean>(false);
 
   locationChange = output<{ lat: number; lng: number }>();
   addressResolved = output<ResolvedShopAddress>();
 
-  readonly currentLat = signal<number>(20.9281);
-  readonly currentLng = signal<number>(77.7526);
+  readonly currentLat = signal<number>(0);
+  readonly currentLng = signal<number>(0);
+  readonly hasValidCoords = signal<boolean>(false);
+  readonly isMapMoving = signal<boolean>(false);
   readonly isLocating = signal<boolean>(false);
   readonly locateToast = signal<string | null>(null);
   readonly searchQuery = signal<string>('');
@@ -394,18 +437,24 @@ export class MapPickerPreviewComponent implements AfterViewInit, OnDestroy {
   readonly resolvedSummary = signal<string>('Pin shop location');
 
   private map?: L.Map;
-  private marker?: L.Marker;
   private privacyCircle?: L.Circle;
   private searchDebounce: ReturnType<typeof setTimeout> | null = null;
+  private reverseDebounce: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     effect(() => {
       const coords = this.coordinates();
-      if (coords && (coords.lat !== this.currentLat() || coords.lng !== this.currentLng())) {
+      if (
+        coords &&
+        Math.abs(coords.lat) > 0.1 &&
+        (Math.abs(coords.lat - this.currentLat()) > 0.00001 ||
+          Math.abs(coords.lng - this.currentLng()) > 0.00001)
+      ) {
         queueMicrotask(() => {
           this.currentLat.set(coords.lat);
           this.currentLng.set(coords.lng);
-          this.updateMapPosition(coords.lat, coords.lng, true);
+          this.hasValidCoords.set(true);
+          this.updateMapView(coords.lat, coords.lng, 16);
         });
       }
     });
@@ -430,14 +479,20 @@ export class MapPickerPreviewComponent implements AfterViewInit, OnDestroy {
     const el = this.mapContainerRef()?.nativeElement;
     if (!el) return;
 
-    const initialLat = this.coordinates()?.lat ?? 20.9281;
-    const initialLng = this.coordinates()?.lng ?? 77.7526;
-    this.currentLat.set(initialLat);
-    this.currentLng.set(initialLng);
+    const coords = this.coordinates();
+    const hasInitial = Boolean(coords && Math.abs(coords.lat) > 0.1 && Math.abs(coords.lng) > 0.1);
+    const initialLat = hasInitial ? coords!.lat : 20.5937;
+    const initialLng = hasInitial ? coords!.lng : 78.9629;
+
+    if (hasInitial) {
+      this.currentLat.set(initialLat);
+      this.currentLng.set(initialLng);
+      this.hasValidCoords.set(true);
+    }
 
     this.map = L.map(el, {
       center: [initialLat, initialLng],
-      zoom: 15,
+      zoom: hasInitial ? 16 : 5,
       zoomControl: false,
       attributionControl: false,
     });
@@ -449,11 +504,32 @@ export class MapPickerPreviewComponent implements AfterViewInit, OnDestroy {
 
     L.control.attribution({ position: 'bottomright', prefix: 'OSM' }).addTo(this.map);
 
-    this.createOrUpdateMarker(initialLat, initialLng);
+    this.map.on('movestart', () => {
+      this.isMapMoving.set(true);
+    });
+
+    this.map.on('moveend', () => {
+      this.isMapMoving.set(false);
+      if (!this.map) return;
+      if (this.map.getZoom() <= 6 && !this.hasValidCoords()) return;
+      const center = this.map.getCenter();
+      if (this.reverseDebounce) clearTimeout(this.reverseDebounce);
+      this.reverseDebounce = setTimeout(() => {
+        this.onPinMoved(center.lat, center.lng, true, true);
+      }, 220);
+    });
 
     this.map.on('click', (e: L.LeafletMouseEvent) => {
-      this.onPinMoved(e.latlng.lat, e.latlng.lng, true);
+      this.hasValidCoords.set(true);
+      this.map?.flyTo([e.latlng.lat, e.latlng.lng], Math.max(this.map.getZoom(), 16), { duration: 0.35 });
     });
+
+    this.refreshPrivacyLayer(this.homeBusinessPrivacy());
+
+    if (!hasInitial) {
+      // Automatically detect shop GPS instead of pinning a hardcoded default city
+      void this.triggerLocate(true);
+    }
 
     setTimeout(() => {
       this.map?.invalidateSize();
@@ -462,6 +538,7 @@ export class MapPickerPreviewComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.searchDebounce) clearTimeout(this.searchDebounce);
+    if (this.reverseDebounce) clearTimeout(this.reverseDebounce);
     if (this.map) {
       this.map.remove();
       this.map = undefined;
@@ -476,12 +553,13 @@ export class MapPickerPreviewComponent implements AfterViewInit, OnDestroy {
     }
     if (this.searchDebounce) clearTimeout(this.searchDebounce);
     this.searchDebounce = setTimeout(() => {
+      const params: Record<string, string> = { q: val.trim() };
+      if (this.hasValidCoords()) {
+        params['lat'] = String(this.currentLat());
+        params['lng'] = String(this.currentLng());
+      }
       this.http
-        .get<any>('/api/v1/merchant/locations/areas', {
-          q: val.trim(),
-          lat: String(this.currentLat()),
-          lng: String(this.currentLng()),
-        })
+        .get<any>('/api/v1/merchant/locations/areas', params)
         .pipe(catchError(() => of(null)))
         .subscribe((res) => {
           const items = Array.isArray(res?.data) ? res.data : [];
@@ -501,8 +579,9 @@ export class MapPickerPreviewComponent implements AfterViewInit, OnDestroy {
     const lng = Number(item.longitude);
     if (Number.isNaN(lat) || Number.isNaN(lng)) return;
 
-    this.onPinMoved(lat, lng, true);
-    this.map?.flyTo([lat, lng], 16, { duration: 0.7 });
+    this.hasValidCoords.set(true);
+    this.map?.flyTo([lat, lng], 17, { duration: 0.65 });
+    this.onPinMoved(lat, lng, true, true);
   }
 
   zoomIn(): void {
@@ -513,33 +592,40 @@ export class MapPickerPreviewComponent implements AfterViewInit, OnDestroy {
     this.map?.zoomOut();
   }
 
-  async triggerLocate(): Promise<void> {
+  async triggerLocate(silent = false): Promise<void> {
     this.isLocating.set(true);
     try {
       const coords = await this.geolocation.detectLocation();
       const lat = coords.latitude;
       const lng = coords.longitude;
       this.isLocating.set(false);
-      this.onPinMoved(lat, lng, true);
-      this.map?.flyTo([lat, lng], 16, { duration: 0.8 });
-      const acc = coords.accuracy ? ` (±${Math.round(coords.accuracy)}m)` : '';
-      this.showToast(`Real shop GPS detected${acc}`);
+      this.hasValidCoords.set(true);
+      this.currentLat.set(lat);
+      this.currentLng.set(lng);
+      this.map?.flyTo([lat, lng], 17, { duration: 0.7 });
+      this.onPinMoved(lat, lng, true, true);
+      if (!silent) {
+        const acc = coords.accuracy ? ` (±${Math.round(coords.accuracy)}m)` : '';
+        this.showToast(`Real shop GPS detected${acc}`);
+      }
     } catch (err) {
       this.isLocating.set(false);
+      if (silent) return;
       if (err instanceof GeolocationDetectError && err.code === 'SERVICES_DISABLED') {
         this.showToast('Phone Location (GPS) is off — turn it on or pick on map.');
       } else if (err instanceof GeolocationDetectError && err.code === 'PERMISSION_DENIED') {
         this.showToast('Location permission denied — enable in settings or search/tap map.');
       } else {
-        this.showToast('Could not detect GPS — search your street above or click the map.');
+        this.showToast('Could not detect GPS — search your street above or tap the map.');
       }
     }
   }
 
-  private onPinMoved(lat: number, lng: number, shouldReverse: boolean): void {
+  private onPinMoved(lat: number, lng: number, shouldReverse: boolean, explicit: boolean): void {
     this.currentLat.set(lat);
     this.currentLng.set(lng);
-    this.updateMapPosition(lat, lng, true);
+    this.hasValidCoords.set(true);
+    this.refreshPrivacyLayer(this.homeBusinessPrivacy());
     this.locationChange.emit({ lat, lng });
 
     if (shouldReverse) {
@@ -560,46 +646,23 @@ export class MapPickerPreviewComponent implements AfterViewInit, OnDestroy {
             locality: d.locality || '',
             city: d.city || '',
             district: d.district || d.city || '',
-            state: d.state || 'Maharashtra',
+            state: d.state || '',
             pincode: d.pincode || '',
             fullAddress: d.fullAddress || '',
+            explicit,
           });
         });
     }
   }
 
-  private updateMapPosition(lat: number, lng: number, pan: boolean): void {
+  private updateMapView(lat: number, lng: number, zoom: number): void {
     if (!this.map) return;
-    if (pan) this.map.panTo([lat, lng]);
-    if (this.marker) {
-      this.marker.setLatLng([lat, lng]);
+    if (this.map.getZoom() <= 6) {
+      this.map.setView([lat, lng], zoom);
     } else {
-      this.createOrUpdateMarker(lat, lng);
+      this.map.panTo([lat, lng]);
     }
-    this.privacyCircle?.setLatLng([lat, lng]);
-  }
-
-  private createOrUpdateMarker(lat: number, lng: number): void {
-    if (!this.map) return;
-    if (this.marker) {
-      this.marker.setLatLng([lat, lng]);
-      return;
-    }
-
-    const isPrivacy = this.homeBusinessPrivacy();
-    this.marker = L.marker([lat, lng], {
-      icon: this.createMarkerIcon(isPrivacy),
-      draggable: true,
-    }).addTo(this.map);
-
-    this.marker.on('dragend', () => {
-      const pos = this.marker?.getLatLng();
-      if (pos) {
-        this.onPinMoved(pos.lat, pos.lng, true);
-      }
-    });
-
-    this.refreshPrivacyLayer(isPrivacy);
+    this.refreshPrivacyLayer(this.homeBusinessPrivacy());
   }
 
   private refreshPrivacyLayer(isPrivacy: boolean): void {
@@ -607,7 +670,7 @@ export class MapPickerPreviewComponent implements AfterViewInit, OnDestroy {
     const lat = this.currentLat();
     const lng = this.currentLng();
 
-    if (isPrivacy) {
+    if (isPrivacy && this.hasValidCoords()) {
       if (!this.privacyCircle) {
         this.privacyCircle = L.circle([lat, lng], {
           radius: 500,
@@ -624,25 +687,6 @@ export class MapPickerPreviewComponent implements AfterViewInit, OnDestroy {
     } else if (this.privacyCircle && this.map.hasLayer(this.privacyCircle)) {
       this.map.removeLayer(this.privacyCircle);
     }
-
-    this.marker?.setIcon(this.createMarkerIcon(isPrivacy));
-  }
-
-  private createMarkerIcon(isPrivacy: boolean): L.DivIcon {
-    const title = isPrivacy ? '🛡️ Approximate Zone' : `🏪 ${this.shopName()}`;
-    const html = isPrivacy
-      ? `<div class="nn-privacy-center-tag"><span>${title}</span></div>`
-      : `<div class="nn-pin-bubble">
-           <div class="nn-pin-head"><span>${title}</span></div>
-           <div class="nn-pin-point"></div>
-         </div>`;
-
-    return L.divIcon({
-      className: 'nn-leaflet-marker',
-      html,
-      iconSize: [0, 0],
-      iconAnchor: [0, isPrivacy ? 0 : 20],
-    });
   }
 
   private showToast(msg: string): void {

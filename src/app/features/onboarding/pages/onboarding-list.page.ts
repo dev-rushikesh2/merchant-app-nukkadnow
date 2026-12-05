@@ -211,6 +211,7 @@ export class OnboardingListPageComponent {
   }
 
   onMapAddressResolved(addr: ResolvedShopAddress): void {
+    const currentFull = this.store.location().fullAddress;
     this.store.updateLocation({
       coordinates: { lat: addr.lat, lng: addr.lng },
       ...(addr.pincode ? { pincode: addr.pincode } : {}),
@@ -218,7 +219,7 @@ export class OnboardingListPageComponent {
       ...(addr.district ? { district: addr.district } : {}),
       ...(addr.city ? { city: addr.city } : {}),
       ...(addr.locality ? { locality: addr.locality } : {}),
-      ...(addr.fullAddress && !this.store.location().fullAddress ? { fullAddress: addr.fullAddress } : {}),
+      ...(addr.fullAddress && (addr.explicit || !currentFull.trim()) ? { fullAddress: addr.fullAddress } : {}),
     });
   }
 }

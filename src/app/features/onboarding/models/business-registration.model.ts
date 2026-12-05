@@ -23,7 +23,7 @@ export interface BusinessLocation {
   city: string;
   locality: string;
   fullAddress: string;
-  coordinates: { lat: number; lng: number };
+  coordinates: { lat: number; lng: number } | null;
   homeBusinessPrivacy: boolean;
 }
 

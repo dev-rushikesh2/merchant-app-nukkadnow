@@ -37,8 +37,8 @@ export interface MerchantGeoLocation {
 }
 
 const DEFAULT_GEO: MerchantGeoLocation = {
-  lat: 20.7002,
-  lng: 77.0082,
+  lat: 0,
+  lng: 0,
   locality: '',
   city: '',
   pincode: '',
@@ -137,12 +137,13 @@ export class DeliverySettingsListPageComponent implements OnInit, AfterViewInit,
     if (!container || this.map) return;
 
     const geo = this.activeGeo();
+    const hasGeo = geo.lat !== 0 && geo.lng !== 0;
     const merchant = this.authStore.activeMerchant();
 
-    // Create map centered on active store
+    // Create map centered on active store (or neutral India view until profile GPS loads)
     this.map = L.map(container, {
-      center: [geo.lat, geo.lng],
-      zoom: 13,
+      center: hasGeo ? [geo.lat, geo.lng] : [20.5937, 78.9629],
+      zoom: hasGeo ? 13 : 5,
       zoomControl: true,
       attributionControl: false
     });
@@ -150,27 +151,28 @@ export class DeliverySettingsListPageComponent implements OnInit, AfterViewInit,
     // Add crisp OpenStreetMap tiles
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      attribution: 'Â© OpenStreetMap'
+      attribution: '&copy; OpenStreetMap'
     }).addTo(this.map);
 
-    // Custom animated Store Pin
-    const storePinIcon = L.divIcon({
-      className: 'store-custom-marker-wrapper',
-      html: `
-        <div class="store-pin-beacon">
-          <div class="beacon-pulse"></div>
-          <div class="beacon-core">
-            <span class="beacon-emoji">&#x1F3EA;</span>
+    if (hasGeo) {
+      // Custom animated Store Pin
+      const storePinIcon = L.divIcon({
+        className: 'store-custom-marker-wrapper',
+        html: `
+          <div class="store-pin-beacon">
+            <div class="beacon-pulse"></div>
+            <div class="beacon-core">
+              <span class="beacon-emoji">&#x1F3EA;</span>
+            </div>
+            <div class="beacon-arrow"></div>
           </div>
-          <div class="beacon-arrow"></div>
-        </div>
-      `,
-      iconSize: [44, 52],
-      iconAnchor: [22, 50],
-      popupAnchor: [0, -48]
-    });
+        `,
+        iconSize: [44, 52],
+        iconAnchor: [22, 50],
+        popupAnchor: [0, -48]
+      });
 
-    this.storeMarker = L.marker([geo.lat, geo.lng], { icon: storePinIcon }).addTo(this.map);
+      this.storeMarker = L.marker([geo.lat, geo.lng], { icon: storePinIcon }).addTo(this.map);
 
     this.storeMarker.bindPopup(`
       <div class="store-map-popup">
@@ -196,6 +198,7 @@ export class DeliverySettingsListPageComponent implements OnInit, AfterViewInit,
       padding: [24, 24],
       maxZoom: 15
     });
+    }
 
     // Invalidate size to ensure complete rendering without grey tiles
     setTimeout(() => {
@@ -210,10 +213,29 @@ export class DeliverySettingsListPageComponent implements OnInit, AfterViewInit,
     if (!this.map) return;
 
     const geo = this.activeGeo();
+    if (geo.lat === 0 && geo.lng === 0) return;
     const merchant = this.authStore.activeMerchant();
     const radiusMeters = this.deliveryRadiusKm() * 1000;
 
-    // Update marker
+    // Update or create marker
+    if (!this.storeMarker) {
+      const initIcon = L.divIcon({
+        className: 'store-custom-marker-wrapper',
+        html: `
+          <div class="store-pin-beacon">
+            <div class="beacon-pulse"></div>
+            <div class="beacon-core">
+              <span class="beacon-emoji">&#x1F3EA;</span>
+            </div>
+            <div class="beacon-arrow"></div>
+          </div>
+        `,
+        iconSize: [44, 52],
+        iconAnchor: [22, 50],
+        popupAnchor: [0, -48]
+      });
+      this.storeMarker = L.marker([geo.lat, geo.lng], { icon: initIcon }).addTo(this.map);
+    }
     if (this.storeMarker) {
       this.storeMarker.setLatLng([geo.lat, geo.lng]);
       const newIcon = L.divIcon({
@@ -250,7 +272,18 @@ export class DeliverySettingsListPageComponent implements OnInit, AfterViewInit,
         maxZoom: 15
       });
     } else {
-      this.map.setView([geo.lat, geo.lng], 13);
+      this.radiusCircle = L.circle([geo.lat, geo.lng], {
+        radius: radiusMeters,
+        color: '#6D28D9',
+        weight: 2.5,
+        dashArray: '6, 8',
+        fillColor: '#8B5CF6',
+        fillOpacity: 0.16
+      }).addTo(this.map);
+      this.map.fitBounds(this.radiusCircle.getBounds(), {
+        padding: [24, 24],
+        maxZoom: 15
+      });
     }
 
     setTimeout(() => {
