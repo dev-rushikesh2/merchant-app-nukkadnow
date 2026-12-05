@@ -1299,23 +1299,52 @@ export class OrderDetailPageComponent implements OnInit, OnDestroy {
       next: (res) => {
         const ord = res?.data;
         if (ord) {
-          const items: OrderItemDetail[] = (ord.items || []).map((it: any, idx: number) => ({
-            id: String(idx + 1),
-            name: it.name,
-            imageUrl: it.imageUrl || it.image || undefined,
-            emoji: this.getItemEmoji(it.name),
-            variant: it.meta || 'Standard',
-            quantity: it.quantity,
-            unitPrice: it.price,
-            totalPrice: it.price * it.quantity,
-            instructions: it.instructions
-          }));
+          const items: OrderItemDetail[] = (ord.items || []).map((it: any, idx: number) => {
+            const unitPrice = it.price !== undefined
+              ? Number(it.price)
+              : it.unitPricePaise !== undefined
+                ? Math.round(Number(it.unitPricePaise) / 100)
+                : 0;
+            const qty = Math.max(1, Number(it.quantity || 1));
+            const title = it.name || it.title || 'Item';
+            return {
+              id: String(idx + 1),
+              name: title,
+              imageUrl: it.imageUrl || it.image || undefined,
+              emoji: this.getItemEmoji(title),
+              variant: it.meta || it.unitWeight || 'Standard',
+              quantity: qty,
+              unitPrice,
+              totalPrice: unitPrice * qty,
+              instructions: it.instructions
+            };
+          });
 
-          const itemTotal = items.reduce((sum, item) => sum + item.totalPrice, 0) || ord.amount || 0;
-          const deliveryFee = ord.deliveryFee !== undefined ? ord.deliveryFee : (ord.fulfilmentType === 'Home Delivery' ? 25 : 0);
-          const packagingFee = ord.packagingFee !== undefined ? ord.packagingFee : 10;
-          const tax = ord.tax !== undefined ? ord.tax : Math.round(itemTotal * 0.05);
-          const grandTotal = ord.amount || (itemTotal + deliveryFee + packagingFee + tax);
+          const rawStatus = String(ord.status || '').toUpperCase();
+          const normalizedStatus: DetailedOrder['status'] =
+            rawStatus === 'COMPLETED' || rawStatus === 'DELIVERED'
+              ? 'Completed'
+              : rawStatus === 'CANCELLED'
+                ? 'Cancelled'
+                : rawStatus === 'READY' || rawStatus === 'READY_FOR_PICKUP'
+                  ? 'Ready'
+                  : rawStatus === 'PREPARING' || rawStatus === 'ACCEPTED' || rawStatus === 'OUT_FOR_DELIVERY'
+                    ? 'Preparing'
+                    : 'New';
+
+          const isPickup = String(ord.fulfilmentType || ord.fulfillmentType || '').toUpperCase().includes('PICKUP');
+          const resolvedFulfillment: DetailedOrder['fulfillmentType'] = isPickup ? 'Self Pickup' : 'Home Delivery';
+          const resolvedTotal =
+            ord.amount ??
+            ord.totalAmount ??
+            (ord.totalAmountPaise !== undefined ? Math.round(Number(ord.totalAmountPaise) / 100) : 0);
+
+          const itemTotal = ord.pricing?.itemTotal ?? (items.reduce((sum, item) => sum + item.totalPrice, 0) || resolvedTotal);
+          const deliveryFee = ord.pricing?.deliveryFee ?? (ord.deliveryFee !== undefined ? ord.deliveryFee : (isPickup ? 0 : Math.max(0, resolvedTotal - itemTotal)));
+          const packagingFee = ord.packagingFee !== undefined ? ord.packagingFee : 0;
+          const tax = ord.tax !== undefined ? ord.tax : 0;
+          const discount = ord.pricing?.discount ?? 0;
+          const grandTotal = resolvedTotal || (itemTotal + deliveryFee + packagingFee + tax - discount);
 
           if (ord.staffNotes && Array.isArray(ord.staffNotes)) {
             this.staffNotes.set(ord.staffNotes);
@@ -1327,22 +1356,22 @@ export class OrderDetailPageComponent implements OnInit, OnDestroy {
             id: ord.id || id,
             orderNumber: ord.orderNumber || (id.startsWith('#') ? id : `#${id}`),
             receivedTime: formatOrderDateTimeFull(ord, '—'),
-            status: ord.status || 'New',
-            customerName: ord.customerName || 'Customer',
+            status: normalizedStatus,
+            customerName: ord.customerName || 'Online Customer',
             customerPhone: ord.customerPhone || '',
-            fulfillmentType: ord.fulfilmentType || 'Home Delivery',
-            deliveryAddress: ord.deliveryAddress || (ord.fulfilmentType === 'Home Delivery' ? 'Address details pending from customer' : undefined),
+            fulfillmentType: resolvedFulfillment,
+            deliveryAddress: ord.deliveryAddress || (!isPickup ? 'Address details pending from customer' : undefined),
             distance: ord.distance || 'Customer address on record',
             estimatedTime: ord.estimatedTime || ord.estimatedDeliveryTime || '20-30 mins',
-            paymentMode: ord.paymentMode || 'UPI',
-            paymentRef: ord.paymentRef || 'Ref: Pending confirmation',
-            token: '', // Never store raw customer token in client state for client-side matching
+            paymentMode: ord.paymentMode || ord.paymentMethod || 'UPI',
+            paymentRef: ord.paymentRef || `Ref: ${ord.orderNumber || id}`,
+            token: ord.pickupToken || '',
             customerNote: ord.notes || ord.customerNote || '',
             itemTotal,
             deliveryFee,
             packagingFee,
             tax,
-            discount: 0,
+            discount,
             grandTotal,
             items
           });

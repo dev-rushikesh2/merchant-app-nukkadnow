@@ -5,8 +5,10 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { TokenStorageService } from '@nukkadnow/auth-client';
+import { firstValueFrom } from 'rxjs';
 import { MerchantAuthStore } from '../auth/merchant-auth.store';
 import { ToastService } from '../feedback/toast.service';
+import { AudioAlertService } from '../realtime/audio-alert.service';
 
 interface FirebaseGuardPlugin {
   isFirebaseConfigured(): Promise<{ configured: boolean }>;
@@ -16,7 +18,7 @@ const FirebaseGuard = registerPlugin<FirebaseGuardPlugin>('FirebaseGuard');
 
 const MERCHANT_PUSH_TOKEN_KEY = 'nukkadnow_merchant_fcm_token';
 const MERCHANT_PUSH_ENABLED_KEY = 'nukkadnow_merchant_push_enabled';
-const MERCHANT_CHANNEL_ID = 'nukkadnow_merchant_orders';
+const MERCHANT_CHANNEL_ID = 'nukkadnow_orders_high_priority';
 
 @Injectable({ providedIn: 'root' })
 export class MerchantPushNotificationService {
@@ -24,10 +26,12 @@ export class MerchantPushNotificationService {
   private readonly merchantAuth = inject(MerchantAuthStore);
   private readonly tokenStorage = inject(TokenStorageService);
   private readonly toast = inject(ToastService);
+  private readonly audio = inject(AudioAlertService);
   private readonly router = inject(Router);
 
   private readonly isNative = Capacitor.isNativePlatform();
   private listenersAttached = false;
+  private swMessageBound = false;
   private fcmRegisterFailed = false;
   private firebaseConfiguredPromise: Promise<boolean> | null = null;
 
@@ -117,6 +121,7 @@ export class MerchantPushNotificationService {
         importance: 5,
         visibility: 1,
         vibration: true,
+        sound: 'order_received',
       });
     } catch {}
 
@@ -141,6 +146,8 @@ export class MerchantPushNotificationService {
         description: 'High-priority alerts for new customer orders and store updates',
         importance: 5,
         visibility: 1,
+        vibration: true,
+        sound: 'order_received',
       });
 
       await PushNotifications.addListener('registration', (token) => {
@@ -205,31 +212,79 @@ export class MerchantPushNotificationService {
         if (perm.display === 'granted') {
           this.permission.set('granted');
           await this.registerNativeFcmSafely();
-          let token = this.deviceToken();
-          if (!token) {
-            token = this.generateDeviceToken();
-            this.deviceToken.set(token);
-            try {
-              localStorage.setItem(MERCHANT_PUSH_TOKEN_KEY, token);
-            } catch {}
+          const token = this.deviceToken();
+          if (token && !token.startsWith('cap_mer_')) {
+            await this.syncTokenWithBackend(token, 'android_fcm');
           }
-          await this.syncTokenWithBackend(token);
         }
       } catch {}
       return;
     }
 
     if (typeof window === 'undefined' || !('Notification' in window)) return;
+    this.bindServiceWorkerMessages();
     if (Notification.permission === 'granted') {
-      let token = this.deviceToken();
-      if (!token) {
-        token = this.generateDeviceToken();
-        this.deviceToken.set(token);
-        try {
-          localStorage.setItem(MERCHANT_PUSH_TOKEN_KEY, token);
-        } catch {}
+      await this.registerWebPushSubscription();
+    }
+  }
+
+  private bindServiceWorkerMessages(): void {
+    if (this.swMessageBound || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    this.swMessageBound = true;
+    navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
+      const msg = event.data;
+      if (msg?.type === 'MERCHANT_PUSH_RECEIVED') {
+        this.audio.playOrderReceivedSound();
+      } else if (msg?.type === 'NAVIGATE_ORDER_ROUTE' && msg.route) {
+        void this.router.navigateByUrl(msg.route);
       }
-      await this.syncTokenWithBackend(token);
+    });
+  }
+
+  private urlBase64ToUint8Array(base64String: string): Uint8Array {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  }
+
+  private async registerWebPushSubscription(): Promise<void> {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      return;
+    }
+    try {
+      this.bindServiceWorkerMessages();
+      const reg = await navigator.serviceWorker.register('/merchant-push-sw.js');
+      await navigator.serviceWorker.ready;
+
+      let subscription = await reg.pushManager.getSubscription();
+      if (!subscription) {
+        const keyRes = await firstValueFrom(
+          this.http.get<{ publicKey?: string }>('/api/v1/merchant/notifications/vapid-public-key')
+        ).catch(() => null);
+        const vapidKey = keyRes?.publicKey;
+        if (!vapidKey) return;
+
+        subscription = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: this.urlBase64ToUint8Array(vapidKey),
+        });
+      }
+
+      if (subscription) {
+        const encoded = `webpush:${JSON.stringify(subscription.toJSON())}`;
+        this.deviceToken.set(encoded);
+        try {
+          localStorage.setItem(MERCHANT_PUSH_TOKEN_KEY, encoded);
+        } catch {}
+        await this.syncTokenWithBackend(encoded, 'web_push');
+      }
+    } catch {
+      // PushManager unavailable or blocked in headless/restricted context
     }
   }
 
@@ -275,19 +330,18 @@ export class MerchantPushNotificationService {
           localStorage.setItem(MERCHANT_PUSH_ENABLED_KEY, 'true');
         } catch {}
 
-        let token = this.deviceToken();
-        if (!token) {
-          token = this.generateDeviceToken();
-          this.deviceToken.set(token);
-          try {
-            localStorage.setItem(MERCHANT_PUSH_TOKEN_KEY, token);
-          } catch {}
+        if (this.isNative) {
+          const token = this.deviceToken();
+          if (token && !token.startsWith('cap_mer_')) {
+            await this.syncTokenWithBackend(token, 'android_fcm');
+          }
+        } else {
+          await this.registerWebPushSubscription();
         }
 
-        await this.syncTokenWithBackend(token);
         await this.showSystemNotification(
           'Merchant Order Alerts Active 🔔',
-          'You will now receive instant alerts when new customer orders arrive.',
+          'You will now receive instant alerts with sound when new customer orders arrive.',
           '/order-inbox'
         );
         this.toast.show('Merchant push notifications enabled!', 'success');
@@ -355,6 +409,7 @@ export class MerchantPushNotificationService {
               title,
               body,
               channelId: MERCHANT_CHANNEL_ID,
+              sound: 'order_received.wav',
               extra: { actionRoute },
             },
           ],

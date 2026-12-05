@@ -1,8 +1,12 @@
-﻿import { Component, inject, signal, computed, ChangeDetectionStrategy, OnInit } from '@angular/core';
+﻿import { Component, ElementRef, inject, signal, computed, ChangeDetectionStrategy, OnInit, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CatalogueStore } from '../state/catalogue.store';
+import { CatalogueApi } from '../data-access/catalogue.api';
+import { OutletSwitcherStore } from '../../../core/outlet-context/outlet-switcher.store';
+import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
+import { compressMerchantDocument } from '../../onboarding/utils/document-compressor.util';
 import { ProductItem, ProductVariant } from '../models/catalogue-view.model';
 
 @Component({
@@ -59,15 +63,24 @@ import { ProductItem, ProductVariant } from '../models/catalogue-view.model';
               }
 
               <!-- Upload Dropzone -->
+              <input
+                #productImageInput
+                type="file"
+                accept="image/*"
+                style="display: none;"
+                (change)="onProductImageSelected($event)" />
               <div class="upload-dropzone" (click)="triggerImageUpload()">
                 <svg viewBox="0 0 24 24" class="upload-svg" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
                   <circle cx="12" cy="13" r="4"/>
                 </svg>
-                <span class="upload-text">+ Add Photo</span>
-                <span class="upload-sub">JPG, PNG (Max 5MB)</span>
+                <span class="upload-text">{{ isUploadingImage() ? 'Uploading...' : '+ Add Photo' }}</span>
+                <span class="upload-sub">JPG, PNG, WebP (Auto-compressed)</span>
               </div>
             </div>
+            @if (uploadError()) {
+              <p style="color: #DC2626; font-size: 12px; margin: 8px 0 0;">{{ uploadError() }}</p>
+            }
           </section>
 
           <!-- 2. Basic Information -->
@@ -949,9 +962,15 @@ export class ProductFormPageComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private store = inject(CatalogueStore);
+  private catalogueApi = inject(CatalogueApi);
+  private outletStore = inject(OutletSwitcherStore);
+  private authStore = inject(MerchantAuthStore);
+  readonly productImageInput = viewChild<ElementRef<HTMLInputElement>>('productImageInput');
 
   readonly productId = signal<string | null>(null);
   readonly isEditMode = computed(() => !!this.productId());
+  readonly isUploadingImage = signal<boolean>(false);
+  readonly uploadError = signal<string | null>(null);
 
   // Form State Signals
   readonly title = signal<string>('');
@@ -970,9 +989,7 @@ export class ProductFormPageComponent implements OnInit {
   readonly isMadeToOrder = signal<boolean>(false);
   readonly leadTimeMinutes = signal<number>(15);
 
-  readonly imagesList = signal<string[]>([
-    'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=400'
-  ]);
+  readonly imagesList = signal<string[]>([]);
   readonly primaryImageIndex = signal<number>(0);
 
   readonly variants = signal<ProductVariant[]>([]);
@@ -996,25 +1013,78 @@ export class ProductFormPageComponent implements OnInit {
       this.productId.set(id);
       const existing = this.store.products().find(p => p.id === id);
       if (existing) {
-        this.title.set(existing.title);
-        this.category.set(existing.category);
-        this.description.set(existing.description || '');
-        this.sellingPrice.set(existing.pricePaise / 100);
-        this.mrpPrice.set(existing.compareAtPricePaise ? existing.compareAtPricePaise / 100 : existing.pricePaise / 100);
-        this.stockCount.set(existing.stockCount || 10);
-        this.dietaryType.set(existing.isVeg ? 'veg' : 'non-veg');
-        this.isMadeToOrder.set(existing.isMadeToOrder || false);
-        this.leadTimeMinutes.set(existing.leadTimeMinutes || 15);
-        if (existing.variants) {
-          this.variants.set([...existing.variants]);
-        }
+        this.applyExistingProduct(existing);
+      } else {
+        const outletId = this.outletStore.activeOutletId() || this.authStore.activeMerchant()?.outletId || '';
+        this.catalogueApi.fetchProducts(outletId).subscribe({
+          next: (items) => {
+            const match = items.find(p => p.id === id);
+            if (match) this.applyExistingProduct(match);
+          },
+          error: () => {},
+        });
       }
     }
   }
 
+  private applyExistingProduct(existing: ProductItem) {
+    this.title.set(existing.title);
+    this.category.set(existing.category);
+    this.description.set(existing.description || '');
+    this.sellingPrice.set(existing.pricePaise / 100);
+    this.mrpPrice.set(existing.compareAtPricePaise ? existing.compareAtPricePaise / 100 : existing.pricePaise / 100);
+    this.stockCount.set(existing.stockCount || 10);
+    this.dietaryType.set(existing.isVeg ? 'veg' : 'non-veg');
+    this.isMadeToOrder.set(existing.isMadeToOrder || false);
+    this.leadTimeMinutes.set(existing.leadTimeMinutes || 15);
+    if (existing.imageUrl) {
+      this.imagesList.set([existing.imageUrl]);
+      this.primaryImageIndex.set(0);
+    }
+    if (existing.variants) {
+      this.variants.set([...existing.variants]);
+    }
+  }
+
   triggerImageUpload() {
-    const sample = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400';
-    this.imagesList.update(list => [...list, sample]);
+    if (this.isUploadingImage()) return;
+    this.productImageInput()?.nativeElement?.click();
+  }
+
+  async onProductImageSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input?.files?.[0];
+    if (!file) return;
+    input.value = '';
+
+    this.uploadError.set(null);
+    this.isUploadingImage.set(true);
+    try {
+      const compressed = await compressMerchantDocument(file);
+      this.catalogueApi
+        .uploadProductImage({
+          productName: this.title().trim() || 'product',
+          fileName: compressed.fileName,
+          mimeType: compressed.mimeType,
+          fileContentBase64: compressed.fileContentBase64,
+        })
+        .subscribe({
+          next: (res) => {
+            const finalUrl = res?.imageUrl || res?.relativeUrl || compressed.previewDataUrl || compressed.fileContentBase64;
+            if (finalUrl) {
+              this.imagesList.update(list => [...list, finalUrl]);
+            }
+            this.isUploadingImage.set(false);
+          },
+          error: (err) => {
+            this.uploadError.set(err?.error?.message || 'Could not upload product image. Please try another photo.');
+            this.isUploadingImage.set(false);
+          },
+        });
+    } catch (err: any) {
+      this.uploadError.set(err?.message || 'Failed to process selected image.');
+      this.isUploadingImage.set(false);
+    }
   }
 
   setPrimaryImage(idx: number) {
@@ -1075,9 +1145,14 @@ export class ProductFormPageComponent implements OnInit {
       return;
     }
 
+    const resolvedOutletId =
+      this.outletStore.activeOutletId() ||
+      this.authStore.activeMerchant()?.outletId ||
+      'outlet-main';
+
     const prod: ProductItem = {
       id: this.productId() || `prod-${Date.now()}`,
-      outletId: 'outlet-main',
+      outletId: resolvedOutletId,
       title: this.title(),
       description: this.description(),
       category: this.category(),
@@ -1092,7 +1167,7 @@ export class ProductFormPageComponent implements OnInit {
       variants: this.variants()
     };
 
-    this.store.saveProduct(prod);
+    this.store.saveProduct(prod, this.isEditMode());
     this.router.navigate(['/catalogue']);
   }
 

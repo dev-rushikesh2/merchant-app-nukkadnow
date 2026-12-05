@@ -74,12 +74,26 @@ export class CatalogueStore {
   }
 
   toggleAvailability(productId: string) {
+    let nextAvail = true;
     this.products.update((list) =>
-      list.map((p) => (p.id === productId ? { ...p, inStock: !p.inStock } : p))
+      list.map((p) => {
+        if (p.id === productId) {
+          nextAvail = !p.inStock;
+          return { ...p, inStock: nextAvail };
+        }
+        return p;
+      })
     );
+    if (!productId.startsWith('prod-')) {
+      this.api.updateProduct(productId, { inStock: nextAvail }).subscribe({ error: () => {} });
+    }
   }
 
-  saveProduct(product: ProductItem) {
+  saveProduct(product: ProductItem, isEdit = false) {
+    const req$ = isEdit && product.id && !product.id.startsWith('prod-')
+      ? this.api.updateProduct(product.id, product)
+      : this.api.createProduct(product);
+
     this.products.update((list) => {
       const exists = list.some((p) => p.id === product.id);
       if (exists) {
@@ -88,11 +102,19 @@ export class CatalogueStore {
       return [product, ...list];
     });
 
-    // Sync to backend catalog-service
-    this.api.createProduct(product).subscribe();
+    req$.subscribe({
+      next: () => {
+        const outletId = this.currentOutletId() || this.outletStore.activeOutletId() || (this.authStore.activeMerchant()?.outletId ?? '');
+        this.loadProducts(outletId);
+      },
+      error: () => {},
+    });
   }
 
   deleteProduct(id: string) {
     this.products.update((list) => list.filter((p) => p.id !== id));
+    if (!id.startsWith('prod-')) {
+      this.api.deleteProduct(id).subscribe({ error: () => {} });
+    }
   }
 }

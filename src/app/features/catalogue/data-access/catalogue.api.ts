@@ -25,12 +25,12 @@ export class CatalogueApi {
           category: p.category || 'General',
           pricePaise: p.variants?.[0]?.pricePaise ?? 0,
           compareAtPricePaise: p.variants?.[0]?.compareAtPricePaise,
-          inStock: p.variants?.[0]?.availableStock > 0,
+          inStock: p.isAvailable !== false && (p.variants?.[0]?.availableStock ?? 0) > 0,
           stockCount: p.variants?.[0]?.availableStock ?? 0,
           isVeg: true,
           isMadeToOrder: p.variants?.[0]?.isPreorder ?? false,
           leadTimeMinutes: p.variants?.[0]?.leadTimeMinutes,
-          imageUrl: '',
+          imageUrl: p.imageUrl || '',
           variants: (p.variants || []).map((v: any) => ({
             id: v.id,
             name: v.name,
@@ -46,12 +46,25 @@ export class CatalogueApi {
     );
   }
 
+  uploadProductImage(payload: {
+    productName?: string;
+    fileName: string;
+    mimeType: string;
+    fileContentBase64: string;
+  }): Observable<{ success: boolean; imageUrl: string; relativeUrl: string }> {
+    return this.http.post<{ success: boolean; imageUrl: string; relativeUrl: string }>(
+      '/api/v1/merchant/catalog/media',
+      payload
+    );
+  }
+
   createProduct(product: ProductItem): Observable<any> {
     const payload = {
       name: product.title,
       description: product.description,
       category: product.category,
       outletId: product.outletId,
+      imageUrl: product.imageUrl || undefined,
       variants: product.variants.length > 0
         ? product.variants.map(v => ({
             name: v.name,
@@ -70,6 +83,22 @@ export class CatalogueApi {
     };
 
     return this.http.post<any>(this.baseUrl, payload);
+  }
+
+  updateProduct(productId: string, product: Partial<ProductItem>): Observable<any> {
+    const payload: Record<string, any> = {};
+    if (product.title !== undefined) payload['name'] = product.title;
+    if (product.description !== undefined) payload['description'] = product.description;
+    if (product.category !== undefined) payload['category'] = product.category;
+    if (product.imageUrl !== undefined) payload['imageUrl'] = product.imageUrl;
+    if (product.inStock !== undefined) payload['isAvailable'] = product.inStock;
+    if (product.pricePaise !== undefined) payload['pricePaise'] = product.pricePaise;
+    if (product.compareAtPricePaise !== undefined) payload['compareAtPricePaise'] = product.compareAtPricePaise;
+    return this.http.put<any>(`${this.baseUrl}/${encodeURIComponent(productId)}`, payload);
+  }
+
+  deleteProduct(productId: string): Observable<any> {
+    return this.http.delete<any>(`${this.baseUrl}/${encodeURIComponent(productId)}`);
   }
 
   updatePricing(productId: string, payload: { variantId: string; pricePaise: number }): Observable<any> {

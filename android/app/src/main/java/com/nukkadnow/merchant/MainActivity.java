@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(FirebaseGuardPlugin.class);
+        registerPlugin(OrderAlertPlugin.class);
         super.onCreate(savedInstanceState);
         applyLightSystemBars();
     }

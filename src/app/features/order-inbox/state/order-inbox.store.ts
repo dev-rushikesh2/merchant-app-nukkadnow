@@ -69,25 +69,35 @@ export class OrderInboxStore {
     this.api.fetchOrders().subscribe({
       next: (res) => {
         if (res?.data) {
-          const items: OrderInboxItem[] = res.data.map((o: any) => ({
-            id: o.id,
-            orderNumber: o.orderNumber,
-            customerName: o.customerName,
-            customerPhoneMasked: o.customerPhone ? o.customerPhone.slice(0, 7) + '*****' : '+91 98*** *****',
-            source: 'MARKETPLACE',
-            status: (o.status === 'New' ? 'PLACED' : o.status.toUpperCase()) as OrderLifecycleState,
-            fulfillmentType: o.fulfilmentType === 'Home Delivery' ? 'MERCHANT_DELIVERY' : 'PICKUP',
-            pickupSlotTime: formatOrderClockTime(o),
-            itemsSummary: (o.items || []).map((i: any) => `${i.quantity}x ${i.name}`).join(', ') || `${o.itemsCount} items`,
-            items: (o.items || []).map((i: any) => ({
-              title: i.name,
-              quantity: i.quantity,
-              pricePaise: (i.price || 0) * 100,
-              notes: i.meta
-            })),
-            totalPaise: (o.amount || 0) * 100,
-            receivedAgo: formatOrderLiveTimestamp(o) || '—'
-          }));
+          const items: OrderInboxItem[] = res.data.map((o: any) => {
+            const rawStatus = String(o.status || '').toUpperCase();
+            const mappedStatus: OrderLifecycleState =
+              rawStatus === 'NEW' || rawStatus === 'CONFIRMED' || rawStatus === 'PLACED' || rawStatus === 'PENDING' || rawStatus === 'PENDING_PAYMENT'
+                ? 'PLACED'
+                : (rawStatus as OrderLifecycleState);
+            const totalPaise = o.totalAmountPaise ?? ((o.amount || o.totalAmount || 0) * 100);
+            const orderItems = Array.isArray(o.items) ? o.items : [];
+            const isPickup = String(o.fulfilmentType || o.fulfillmentType || '').toUpperCase().includes('PICKUP');
+            return {
+              id: o.id,
+              orderNumber: o.orderNumber,
+              customerName: o.customerName || 'Online Customer',
+              customerPhoneMasked: o.customerPhone ? o.customerPhone.slice(0, 7) + '*****' : '+91 98*** *****',
+              source: 'MARKETPLACE',
+              status: mappedStatus,
+              fulfillmentType: isPickup ? 'PICKUP' : 'MERCHANT_DELIVERY',
+              pickupSlotTime: formatOrderClockTime(o),
+              itemsSummary: orderItems.map((i: any) => `${i.quantity}x ${i.name || i.title}`).join(', ') || `${o.itemsCount || 1} items`,
+              items: orderItems.map((i: any) => ({
+                title: i.name || i.title,
+                quantity: i.quantity,
+                pricePaise: i.unitPricePaise ?? ((i.price || 0) * 100),
+                notes: i.meta
+              })),
+              totalPaise,
+              receivedAgo: formatOrderLiveTimestamp(o) || '—'
+            };
+          });
           this.orders.set(items);
         }
         this.loading.set(false);

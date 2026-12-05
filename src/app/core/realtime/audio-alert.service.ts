@@ -50,18 +50,31 @@ export class AudioAlertService {
     }
     this.lastOrderPlayedAt = now;
 
-    this.playSequence([
-      // First ascending triad ring (E5 -> G#5 -> B5 -> E6)
-      { freq: 659.25, delaySec: 0.0, durationSec: 0.16, gain: 0.34, wave: 'triangle', harmonics: [2] },
-      { freq: 830.61, delaySec: 0.1, durationSec: 0.16, gain: 0.36, wave: 'triangle', harmonics: [2] },
-      { freq: 987.77, delaySec: 0.2, durationSec: 0.18, gain: 0.38, wave: 'triangle', harmonics: [2] },
-      { freq: 1318.51, delaySec: 0.3, durationSec: 0.26, gain: 0.42, wave: 'triangle', harmonics: [1.5] },
-      // Second confirmation ring so shopkeeper hears it in busy counter noise
-      { freq: 659.25, delaySec: 0.56, durationSec: 0.16, gain: 0.34, wave: 'triangle', harmonics: [2] },
-      { freq: 830.61, delaySec: 0.66, durationSec: 0.16, gain: 0.36, wave: 'triangle', harmonics: [2] },
-      { freq: 987.77, delaySec: 0.76, durationSec: 0.18, gain: 0.38, wave: 'triangle', harmonics: [2] },
-      { freq: 1318.51, delaySec: 0.86, durationSec: 0.32, gain: 0.44, wave: 'triangle', harmonics: [1.5] },
-    ]);
+    // Try bundled WAV chime first for consistent loud audible bell across browsers/WebView
+    let wavPlayed = false;
+    if (typeof Audio !== 'undefined') {
+      try {
+        const audio = new Audio('/assets/sounds/order_received.wav');
+        audio.volume = 1.0;
+        void audio.play().catch(() => {});
+        wavPlayed = true;
+      } catch {}
+    }
+
+    if (!wavPlayed) {
+      this.playSequence([
+        // First ascending triad ring (E5 -> G#5 -> B5 -> E6)
+        { freq: 659.25, delaySec: 0.0, durationSec: 0.16, gain: 0.34, wave: 'triangle', harmonics: [2] },
+        { freq: 830.61, delaySec: 0.1, durationSec: 0.16, gain: 0.36, wave: 'triangle', harmonics: [2] },
+        { freq: 987.77, delaySec: 0.2, durationSec: 0.18, gain: 0.38, wave: 'triangle', harmonics: [2] },
+        { freq: 1318.51, delaySec: 0.3, durationSec: 0.26, gain: 0.42, wave: 'triangle', harmonics: [1.5] },
+        // Second confirmation ring so shopkeeper hears it in busy counter noise
+        { freq: 659.25, delaySec: 0.56, durationSec: 0.16, gain: 0.34, wave: 'triangle', harmonics: [2] },
+        { freq: 830.61, delaySec: 0.66, durationSec: 0.16, gain: 0.36, wave: 'triangle', harmonics: [2] },
+        { freq: 987.77, delaySec: 0.76, durationSec: 0.18, gain: 0.38, wave: 'triangle', harmonics: [2] },
+        { freq: 1318.51, delaySec: 0.86, durationSec: 0.32, gain: 0.44, wave: 'triangle', harmonics: [1.5] },
+      ]);
+    }
   }
 
   /** Plays a gentle two-note chime for non-order notifications (low stock, capacity, payout, system alerts). */

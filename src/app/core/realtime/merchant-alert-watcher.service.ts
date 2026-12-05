@@ -1,5 +1,6 @@
 import { Injectable, DestroyRef, effect, inject } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { TokenStorageService } from '@nukkadnow/auth-client';
 import { MerchantAuthStore } from '../auth/merchant-auth.store';
 import { OutletSwitcherStore } from '../outlet-context/outlet-switcher.store';
@@ -8,8 +9,16 @@ import { MerchantRealtimeService } from './merchant-realtime.service';
 import { MerchantPushNotificationService } from '../push/push-notification.service';
 import { OrderInboxApi } from '../../features/order-inbox/data-access/order-inbox.api';
 import { NotificationsApi } from '../../features/notifications/data-access/notifications.api';
+import { environment } from '../../../environments/environment';
 
-const POLL_INTERVAL_MS = 15_000;
+interface OrderAlertPluginInterface {
+  configureMonitor(options: { apiBaseUrl: string; jwt: string; tenantId: string; shopName: string }): Promise<any>;
+  markOrdersSeen(options: { ids: string[] }): Promise<void>;
+  stopMonitor(): Promise<void>;
+}
+
+const OrderAlertNative = registerPlugin<OrderAlertPluginInterface>('OrderAlert');
+const POLL_INTERVAL_MS = 10_000;
 
 /**
  * Watches real-time WebSocket events and background polls globally across all authenticated
@@ -31,6 +40,9 @@ export class MerchantAlertWatcherService {
   private wsSub: Subscription | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private activeOutletKey: string | null = null;
+  private permissionPrompted = false;
+
+  readonly ordersChanged$ = new Subject<void>();
 
   private seenOrderIds = new Set<string>();
   private seenNotificationIds = new Set<string>();
@@ -63,9 +75,15 @@ export class MerchantAlertWatcherService {
     this.seenOrderIds.clear();
     this.seenNotificationIds.clear();
     void this.pushService.autoRegisterIfGranted();
+    if (!this.permissionPrompted && this.pushService.pushEnabled() && this.pushService.permission() === 'default') {
+      this.permissionPrompted = true;
+      void this.pushService.requestPermissionAndRegister();
+    }
+    this.syncNativeOrderMonitor();
 
+    const tenantId = this.merchantAuth.activeMerchant()?.tenantId;
     try {
-      this.wsSub = this.realtime.connectOrderInbox(outletId).subscribe({
+      this.wsSub = this.realtime.connectOrderInbox(outletId, tenantId).subscribe({
         next: (event: any) => this.handleRealtimeEvent(event),
         error: () => {
           // Background polling stays active as fallback
@@ -77,6 +95,19 @@ export class MerchantAlertWatcherService {
 
     this.pollNow();
     this.pollTimer = setInterval(() => this.pollNow(), POLL_INTERVAL_MS);
+  }
+
+  private syncNativeOrderMonitor(): void {
+    if (!Capacitor.isNativePlatform()) return;
+    const jwt = this.tokenStorage.getAccessToken();
+    const merchant = this.merchantAuth.activeMerchant();
+    if (!jwt || !merchant?.tenantId) return;
+    void OrderAlertNative.configureMonitor({
+      apiBaseUrl: environment.apiGatewayUrl,
+      jwt,
+      tenantId: merchant.tenantId,
+      shopName: merchant.merchantName || 'NukkadNow Merchant',
+    }).catch(() => {});
   }
 
   private stopWatching(): void {
@@ -91,6 +122,9 @@ export class MerchantAlertWatcherService {
     this.notificationsSeeded = false;
     this.seenOrderIds.clear();
     this.seenNotificationIds.clear();
+    if (Capacitor.isNativePlatform() && !this.merchantAuth.isAuthenticated()) {
+      void OrderAlertNative.stopMonitor().catch(() => {});
+    }
   }
 
   private handleRealtimeEvent(event: any): void {
@@ -100,12 +134,21 @@ export class MerchantAlertWatcherService {
       const id = String(event.data.id || event.data.orderNumber || '');
       if (id && this.seenOrderIds.has(id)) return;
       if (id) this.seenOrderIds.add(id);
+      if (Capacitor.isNativePlatform() && id) {
+        void OrderAlertNative.markOrdersSeen({ ids: [id] }).catch(() => {});
+      }
 
       this.realtime.notifyOrderReceived();
       const orderNum = event.data.orderNumber ? `#${event.data.orderNumber}` : '';
       const title = `New order ${orderNum} received!`.trim();
       this.toast.show(title, 'success');
       void this.pushService.showSystemNotification(title, 'Tap to open Order Inbox and confirm prep time.', '/order-inbox');
+      this.ordersChanged$.next();
+      return;
+    }
+
+    if (event.type === 'order.status.updated') {
+      this.ordersChanged$.next();
       return;
     }
 
@@ -159,24 +202,40 @@ export class MerchantAlertWatcherService {
 
   private processPolledOrders(orders: any[]): void {
     if (!this.ordersSeeded) {
+      const ids: string[] = [];
       for (const o of orders) {
         const id = String(o?.id || o?.orderNumber || '');
-        if (id) this.seenOrderIds.add(id);
+        if (id) {
+          this.seenOrderIds.add(id);
+          ids.push(id);
+        }
+      }
+      if (Capacitor.isNativePlatform() && ids.length > 0) {
+        void OrderAlertNative.markOrdersSeen({ ids }).catch(() => {});
       }
       this.ordersSeeded = true;
       return;
     }
 
     let triggeredOrder: any = null;
+    const newlySeen: string[] = [];
     for (const o of orders) {
       const id = String(o?.id || o?.orderNumber || '');
       if (!id || this.seenOrderIds.has(id)) continue;
       this.seenOrderIds.add(id);
+      newlySeen.push(id);
 
       const status = String(o?.status || '').toUpperCase();
-      if (!triggeredOrder && (status === 'NEW' || status === 'PLACED' || status === 'PENDING')) {
+      if (!triggeredOrder && (status === 'CONFIRMED' || status === 'NEW' || status === 'PLACED' || status === 'PENDING')) {
         triggeredOrder = o;
       }
+    }
+
+    if (newlySeen.length > 0) {
+      if (Capacitor.isNativePlatform()) {
+        void OrderAlertNative.markOrdersSeen({ ids: newlySeen }).catch(() => {});
+      }
+      this.ordersChanged$.next();
     }
 
     if (triggeredOrder) {

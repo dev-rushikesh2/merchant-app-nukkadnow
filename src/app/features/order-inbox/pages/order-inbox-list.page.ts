@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { OrderInboxApi, OrderApiResponse } from '../data-access/order-inbox.api';
 import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
+import { MerchantAlertWatcherService } from '../../../core/realtime/merchant-alert-watcher.service';
 import { Subscription } from 'rxjs';
 import {
   formatOrderClockTime,
@@ -51,6 +52,7 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private orderApi = inject(OrderInboxApi);
   private authStore = inject(MerchantAuthStore);
+  private alertWatcher = inject(MerchantAlertWatcherService);
   private sub = new Subscription();
   private clockTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -95,6 +97,12 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
     this.sub.add(
       this.authStore.tenantSwitched$.subscribe(() => {
         this.loadOrders();
+      })
+    );
+
+    this.sub.add(
+      this.alertWatcher.ordersChanged$.subscribe(() => {
+        this.loadOrders(true);
       })
     );
 
@@ -146,8 +154,10 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
     return 0;
   }
 
-  loadOrders(): void {
-    this.isLoading.set(true);
+  loadOrders(silent = false): void {
+    if (!silent) {
+      this.isLoading.set(true);
+    }
     this.orderApi.fetchOrders().subscribe({
       next: (res: OrderApiResponse) => {
         if (res && res.data) {

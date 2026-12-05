@@ -7,8 +7,9 @@ export class MerchantRealtimeService {
   private ws = inject(WebSocketAdapter);
   private audio = inject(AudioAlertService);
 
-  connectOrderInbox(outletId: string) {
-    return this.ws.connect(`/merchant/outlets/${outletId}/inbox-stream`);
+  connectOrderInbox(outletId: string, tenantId?: string) {
+    const suffix = tenantId ? `/tenants/${tenantId}/outlets/${outletId}/inbox-stream` : `/merchant/outlets/${outletId}/inbox-stream`;
+    return this.ws.connect(suffix);
   }
 
   notifyOrderReceived(): void {

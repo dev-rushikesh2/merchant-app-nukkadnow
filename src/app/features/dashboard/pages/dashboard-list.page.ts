@@ -5,6 +5,7 @@ import { MerchantShellComponent } from '../../../layout/merchant-shell/merchant-
 import { OutletSwitcherStore } from '../../../core/outlet-context/outlet-switcher.store';
 import { DashboardApi, DashboardApiResponse } from '../data-access/dashboard.api';
 import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
+import { MerchantAlertWatcherService } from '../../../core/realtime/merchant-alert-watcher.service';
 import { Subscription } from 'rxjs';
 
 export interface DashboardMetric {
@@ -37,6 +38,7 @@ export class DashboardListPageComponent implements OnInit, OnDestroy {
   readonly outletStore = inject(OutletSwitcherStore);
   private dashboardApi = inject(DashboardApi);
   readonly authStore = inject(MerchantAuthStore);
+  private alertWatcher = inject(MerchantAlertWatcherService);
   private sub = new Subscription();
 
   // Loading state
@@ -66,9 +68,15 @@ export class DashboardListPageComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.loadDashboard();
 
-    // Reload whenever user switches active merchant tenant in header
+    // Reload whenever user switches active merchant tenant or new orders arrive
     this.sub.add(
       this.authStore.tenantSwitched$.subscribe(() => {
+        this.loadDashboard();
+      })
+    );
+
+    this.sub.add(
+      this.alertWatcher.ordersChanged$.subscribe(() => {
         this.loadDashboard();
       })
     );
