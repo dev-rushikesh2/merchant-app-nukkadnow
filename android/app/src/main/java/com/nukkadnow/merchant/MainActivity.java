@@ -13,6 +13,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(FirebaseGuardPlugin.class);
         super.onCreate(savedInstanceState);
         applyLightSystemBars();
     }
@@ -24,31 +25,37 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void applyLightSystemBars() {
-        Window window = getWindow();
-        if (window == null) return;
+        try {
+            Window window = getWindow();
+            if (window == null) return;
 
-        window.clearFlags(
-                WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
-                        | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
-        );
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            window.clearFlags(
+                    WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
+                            | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
+            );
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
 
-        window.setStatusBarColor(Color.parseColor("#F8F7FC"));
-        window.setNavigationBarColor(Color.parseColor("#FFFFFF"));
+            window.setStatusBarColor(Color.parseColor("#F8F7FC"));
+            window.setNavigationBarColor(Color.parseColor("#FFFFFF"));
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.setNavigationBarDividerColor(Color.parseColor("#EDE9FE"));
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.setStatusBarContrastEnforced(false);
-            window.setNavigationBarContrastEnforced(false);
-        }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.setNavigationBarDividerColor(Color.parseColor("#EDE9FE"));
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.setStatusBarContrastEnforced(false);
+                window.setNavigationBarContrastEnforced(false);
+            }
 
-        View decor = window.getDecorView();
-        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, decor);
-        if (controller != null) {
-            controller.setAppearanceLightStatusBars(true);
-            controller.setAppearanceLightNavigationBars(true);
+            View decor = window.getDecorView();
+            if (decor != null) {
+                WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, decor);
+                if (controller != null) {
+                    controller.setAppearanceLightStatusBars(true);
+                    controller.setAppearanceLightNavigationBars(true);
+                }
+            }
+        } catch (Throwable ignored) {
+            // Keep UI boot resilient across custom OEM Android ROMs
         }
     }
 }

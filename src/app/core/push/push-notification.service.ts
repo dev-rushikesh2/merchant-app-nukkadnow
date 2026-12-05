@@ -1,12 +1,18 @@
 import { Injectable, inject, signal, computed, effect } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { TokenStorageService } from '@nukkadnow/auth-client';
 import { MerchantAuthStore } from '../auth/merchant-auth.store';
 import { ToastService } from '../feedback/toast.service';
+
+interface FirebaseGuardPlugin {
+  isFirebaseConfigured(): Promise<{ configured: boolean }>;
+}
+
+const FirebaseGuard = registerPlugin<FirebaseGuardPlugin>('FirebaseGuard');
 
 const MERCHANT_PUSH_TOKEN_KEY = 'nukkadnow_merchant_fcm_token';
 const MERCHANT_PUSH_ENABLED_KEY = 'nukkadnow_merchant_push_enabled';
@@ -23,6 +29,7 @@ export class MerchantPushNotificationService {
   private readonly isNative = Capacitor.isNativePlatform();
   private listenersAttached = false;
   private fcmRegisterFailed = false;
+  private firebaseConfiguredPromise: Promise<boolean> | null = null;
 
   readonly isSupported = signal<boolean>(
     this.isNative || (typeof window !== 'undefined' && 'Notification' in window)
@@ -88,6 +95,16 @@ export class MerchantPushNotificationService {
     this.permission.set(Notification.permission);
   }
 
+  private async isFirebaseReady(): Promise<boolean> {
+    if (!this.isNative) return false;
+    if (!this.firebaseConfiguredPromise) {
+      this.firebaseConfiguredPromise = FirebaseGuard.isFirebaseConfigured()
+        .then((res) => Boolean(res?.configured))
+        .catch(() => false);
+    }
+    return this.firebaseConfiguredPromise;
+  }
+
   private async attachNativeListeners(): Promise<void> {
     if (!this.isNative || this.listenersAttached) return;
     this.listenersAttached = true;
@@ -109,6 +126,13 @@ export class MerchantPushNotificationService {
         void this.router.navigateByUrl(route);
       });
     } catch {}
+
+    // Never invoke FirebaseMessaging (PushNotifications.register) unless google-services.json is configured
+    const fcmReady = await this.isFirebaseReady();
+    if (!fcmReady) {
+      this.fcmRegisterFailed = true;
+      return;
+    }
 
     try {
       await PushNotifications.createChannel({
@@ -152,6 +176,11 @@ export class MerchantPushNotificationService {
 
   private async registerNativeFcmSafely(): Promise<void> {
     if (!this.isNative || this.fcmRegisterFailed) return;
+    const fcmReady = await this.isFirebaseReady();
+    if (!fcmReady) {
+      this.fcmRegisterFailed = true;
+      return;
+    }
     try {
       const perm = await PushNotifications.checkPermissions();
       if (perm.receive === 'prompt') {
@@ -172,10 +201,7 @@ export class MerchantPushNotificationService {
     if (this.isNative) {
       await this.attachNativeListeners();
       try {
-        let perm = await LocalNotifications.checkPermissions();
-        if (perm.display === 'prompt' || perm.display === 'prompt-with-rationale') {
-          perm = await LocalNotifications.requestPermissions();
-        }
+        const perm = await LocalNotifications.checkPermissions();
         if (perm.display === 'granted') {
           this.permission.set('granted');
           await this.registerNativeFcmSafely();

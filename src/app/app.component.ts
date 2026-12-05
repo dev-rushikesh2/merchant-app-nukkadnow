@@ -1,6 +1,8 @@
 ﻿import { Component, ChangeDetectionStrategy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
+import { Capacitor } from '@capacitor/core';
+import { SplashScreen } from '@capacitor/splash-screen';
 import { MerchantShellComponent } from './layout/merchant-shell/merchant-shell.component';
 import { ToastService } from './core/feedback/toast.service';
 import { AndroidBackButtonService } from './core/navigation/android-back-button.service';
@@ -161,6 +163,11 @@ export class AppComponent implements OnInit {
 
   ngOnInit(): void {
     this.backService.initialize();
-    void this.pushService.autoRegisterIfGranted();
+    if (Capacitor.isNativePlatform()) {
+      void SplashScreen.hide().catch(() => {});
+    }
+    setTimeout(() => {
+      void this.pushService.autoRegisterIfGranted();
+    }, 0);
   }
 }
