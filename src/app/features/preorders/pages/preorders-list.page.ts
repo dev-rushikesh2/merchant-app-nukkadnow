@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { OrderInboxApi } from '../../order-inbox/data-access/order-inbox.api';
 import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
+import { MerchantAlertWatcherService } from '../../../core/realtime/merchant-alert-watcher.service';
 import { formatOrderClockTime, formatOrderDateLabel } from '../../order-inbox/utils/order-inbox.utils';
 
 export interface PreorderItemDetail {
@@ -39,6 +40,7 @@ export interface MerchantPreorder {
 export class PreordersListPageComponent implements OnInit, OnDestroy {
   private orderApi = inject(OrderInboxApi);
   private authStore = inject(MerchantAuthStore);
+  private alertWatcher = inject(MerchantAlertWatcherService);
   private sub = new Subscription();
 
   // Date Filter: 'ALL' | 'TODAY' | 'TOMORROW' | 'WEEKEND'
@@ -64,42 +66,50 @@ export class PreordersListPageComponent implements OnInit, OnDestroy {
         this.loadPreorders();
       })
     );
+    this.sub.add(
+      this.alertWatcher.ordersChanged$.subscribe(() => {
+        this.loadPreorders(true);
+      })
+    );
   }
 
   ngOnDestroy(): void {
     this.sub.unsubscribe();
   }
 
-  loadPreorders(): void {
-    this.isLoading.set(true);
+  loadPreorders(silent = false): void {
+    if (!silent) {
+      this.isLoading.set(true);
+    }
     this.orderApi.fetchOrders().subscribe({
       next: (res) => {
         const rawOrders = res.data || [];
         const mapped: MerchantPreorder[] = rawOrders.map((o: any) => {
+          const rawSt = String(o.status || '').toUpperCase();
           let st: MerchantPreorder['status'] = 'CONFIRMED';
-          if (o.status === 'Preparing') st = 'IN_PREPARATION';
-          else if (o.status === 'Ready') st = 'READY_FOR_PICKUP';
-          else if (o.status === 'Completed') st = 'COLLECTED';
+          if (rawSt === 'PREPARING' || rawSt === 'IN_PREPARATION') st = 'IN_PREPARATION';
+          else if (rawSt.includes('READY')) st = 'READY_FOR_PICKUP';
+          else if (rawSt === 'COMPLETED' || rawSt === 'COLLECTED' || rawSt === 'DELIVERED') st = 'COLLECTED';
 
           const items: PreorderItemDetail[] = (o.items || []).map((it: any) => ({
-            title: it.name,
-            quantity: it.quantity,
-            pricePaise: (it.price || 0) * 100
+            title: it.name || it.title || 'Item',
+            quantity: Number(it.quantity) || 1,
+            pricePaise: it.unitPricePaise ?? ((it.price || 0) * 100)
           }));
 
           return {
             id: o.id || o.orderNumber,
             orderNumber: o.orderNumber,
-            token: o.token || (o.orderNumber ? `P-${o.orderNumber.replace(/[^0-9]/g, '').slice(-2)}` : 'P-01'),
+            token: o.token || o.pickupToken || (o.orderNumber ? `P-${o.orderNumber.replace(/[^0-9]/g, '').slice(-2)}` : 'P-01'),
             customerName: o.customerName || 'Customer',
             customerPhone: o.customerPhone || '',
             scheduledDate: formatOrderDateLabel(o, 'Today'),
             scheduledTimeRange: formatOrderClockTime(o, '—'),
             dayCategory: 'TODAY',
             items,
-            totalPaise: (o.amount || 0) * 100,
+            totalPaise: o.totalAmountPaise ?? ((o.amount || 0) * 100),
             status: st,
-            paymentMode: o.paymentMode || 'UPI (Advance Confirmed)'
+            paymentMode: o.paymentMode || o.paymentMethod || 'UPI'
           };
         });
 

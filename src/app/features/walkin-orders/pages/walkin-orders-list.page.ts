@@ -76,6 +76,7 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
 
   // Modal receipt
   readonly receiptModal = signal<CompletedWalkinReceipt | null>(null);
+  readonly isSubmitting = signal<boolean>(false);
 
   // Toast
   readonly posToast = signal<string | null>(null);
@@ -293,15 +294,17 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
   }
 
   completeWalkinOrder() {
+    if (this.isSubmitting()) return;
     if (this.cart().length === 0) {
       this.showToast('Please add items to ticket first!');
       return;
     }
 
+    this.isSubmitting.set(true);
     const nextTokenNum = Math.floor(Math.random() * 50) + 20;
     const token = `Q-${nextTokenNum}`;
-    const custName = this.isGuest() ? 'Walk-in Guest' : (this.custName() || 'Walk-in Customer');
-    const custPhone = this.isGuest() ? undefined : this.custPhone();
+    const custName = this.isGuest() ? 'Walk-in Guest' : (this.custName().trim() || 'Walk-in Customer');
+    const custPhone = this.isGuest() ? undefined : this.custPhone().trim();
     const cartItems = [...this.cart()];
     const subtotalVal = this.subtotal();
     const discountVal = this.discountAmount();
@@ -313,20 +316,33 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
       customerName: custName,
       customerPhone: custPhone,
       items: cartItems.map(c => ({
+        productId: c.product.id,
+        id: c.product.id,
+        title: c.product.name,
         name: c.product.name,
         quantity: c.quantity,
-        price: c.product.price
+        price: c.product.price,
+        unitPricePaise: Math.round(Number(c.product.price || 0) * 100),
       })),
+      subtotalPaise: Math.round(subtotalVal * 100),
+      discountPaise: Math.round(discountVal * 100),
+      taxPaise: Math.round(taxVal * 100),
+      totalAmountPaise: Math.round(grandVal * 100),
+      paymentMethod: paymentModeVal,
       paymentMode: paymentModeVal,
+      fulfillmentType: 'WALK_IN',
       discount: discountVal,
+      notes: `POS Counter Ticket ${token} (${paymentModeVal})`,
       token
     };
 
     this.orderApi.createWalkinOrder(orderPayload).subscribe({
       next: (res) => {
+        this.isSubmitting.set(false);
+        const createdOrder = res?.data || res?.order || res;
         const receipt: CompletedWalkinReceipt = {
           token,
-          orderId: res?.order?.orderNumber || `#WALK-${Date.now().toString().slice(-4)}`,
+          orderId: createdOrder?.orderNumber || createdOrder?.id || `#WALK-${Date.now().toString().slice(-4)}`,
           customerName: custName,
           customerPhone: custPhone,
           items: cartItems,
@@ -339,10 +355,13 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
         };
         this.receiptModal.set(receipt);
         this.clearCart();
+        this.discountPercent.set(0);
         this.activeMobileView.set('catalog');
+        this.showToast(`POS Order ${receipt.orderId} billed & synced!`);
       },
       error: (err) => {
-        this.showToast(err?.error?.message || 'Failed to record walkin order');
+        this.isSubmitting.set(false);
+        this.showToast(err?.error?.message || 'Failed to record walk-in order');
       }
     });
   }

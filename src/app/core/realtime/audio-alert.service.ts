@@ -21,6 +21,7 @@ const NOTIF_SOUND_COOLDOWN_MS = 900;
 @Injectable({ providedIn: 'root' })
 export class AudioAlertService {
   private audioContext: AudioContext | null = null;
+  private bellAudio: HTMLAudioElement | null = null;
   private unlockBound = false;
   private lastOrderPlayedAt = 0;
   private lastNotifPlayedAt = 0;
@@ -50,18 +51,7 @@ export class AudioAlertService {
     }
     this.lastOrderPlayedAt = now;
 
-    // Try bundled WAV chime first for consistent loud audible bell across browsers/WebView
-    let wavPlayed = false;
-    if (typeof Audio !== 'undefined') {
-      try {
-        const audio = new Audio('/assets/sounds/order_received.wav');
-        audio.volume = 1.0;
-        void audio.play().catch(() => {});
-        wavPlayed = true;
-      } catch {}
-    }
-
-    if (!wavPlayed) {
+    const playFallbackSynth = () => {
       this.playSequence([
         // First ascending triad ring (E5 -> G#5 -> B5 -> E6)
         { freq: 659.25, delaySec: 0.0, durationSec: 0.16, gain: 0.34, wave: 'triangle', harmonics: [2] },
@@ -74,7 +64,26 @@ export class AudioAlertService {
         { freq: 987.77, delaySec: 0.76, durationSec: 0.18, gain: 0.38, wave: 'triangle', harmonics: [2] },
         { freq: 1318.51, delaySec: 0.86, durationSec: 0.32, gain: 0.44, wave: 'triangle', harmonics: [1.5] },
       ]);
+    };
+
+    // Try bundled WAV chime first; automatically fall back to Web Audio API dual-chime on rejection or error
+    if (typeof Audio !== 'undefined') {
+      try {
+        const audio = this.bellAudio ?? new Audio('assets/sounds/order_received.wav');
+        this.bellAudio = audio;
+        audio.currentTime = 0;
+        audio.volume = 1.0;
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') {
+          void p.catch(() => playFallbackSynth());
+        }
+        return;
+      } catch {
+        // Fall through to synthesized chime
+      }
     }
+
+    playFallbackSynth();
   }
 
   /** Plays a gentle two-note chime for non-order notifications (low stock, capacity, payout, system alerts). */
@@ -184,6 +193,12 @@ export class AudioAlertService {
       const ctx = this.ensureContext();
       if (ctx && ctx.state === 'suspended') {
         void ctx.resume().catch(() => {});
+      }
+      if (!this.bellAudio && typeof Audio !== 'undefined') {
+        try {
+          this.bellAudio = new Audio('assets/sounds/order_received.wav');
+          this.bellAudio.preload = 'auto';
+        } catch {}
       }
       if (ctx && ctx.state === 'running') {
         window.removeEventListener('pointerdown', unlock);

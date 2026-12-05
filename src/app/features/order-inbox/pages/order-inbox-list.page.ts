@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { OrderInboxApi, OrderApiResponse } from '../data-access/order-inbox.api';
 import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
 import { MerchantAlertWatcherService } from '../../../core/realtime/merchant-alert-watcher.service';
+import { AudioAlertService } from '../../../core/realtime/audio-alert.service';
 import { Subscription } from 'rxjs';
 import {
   formatOrderClockTime,
@@ -22,7 +23,7 @@ export interface MerchantOrder {
   itemsCount: number;
   customerName: string;
   customerPhone?: string;
-  fulfilmentType: 'Home Delivery' | 'Self Pickup';
+  fulfilmentType: 'Home Delivery' | 'Self Pickup' | 'Walk-in' | 'Table QR';
   distance?: string;
   status: 'New' | 'Preparing' | 'Ready' | 'Out for Delivery' | 'Completed' | 'Cancelled';
   stepIndex?: number; // 0: Accepted, 1: Preparing, 2: Ready, 3: Out for Delivery, 4: Delivered
@@ -53,8 +54,27 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
   private orderApi = inject(OrderInboxApi);
   private authStore = inject(MerchantAuthStore);
   private alertWatcher = inject(MerchantAlertWatcherService);
+  private audio = inject(AudioAlertService);
   private sub = new Subscription();
   private clockTimer: ReturnType<typeof setInterval> | null = null;
+
+  readonly isSoundEnabled = computed(() => this.audio.preferences().orderSoundEnabled);
+
+  toggleSound(): void {
+    const next = !this.isSoundEnabled();
+    this.audio.setOrderSoundEnabled(next);
+    if (next) {
+      this.audio.playOrderReceivedSound(true);
+      this.showToast('Order bell sound ON 🔔');
+    } else {
+      this.showToast('Order bell sound muted 🔕');
+    }
+  }
+
+  testOrderSound(): void {
+    this.audio.playOrderReceivedSound(true);
+    this.showToast('Playing incoming order bell...');
+  }
 
   // Loading state
   readonly isLoading = signal<boolean>(true);
@@ -195,9 +215,14 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
               itemsCount: o.itemsCount || (Array.isArray(o.items) ? o.items.length : 1),
               customerName: o.customerName || o.customer?.name || o.customerPhone || 'Online Customer',
               customerPhone: o.customerPhone || 'Verified Customer',
-              fulfilmentType: String(o.fulfilmentType || o.fulfillmentType || '').toUpperCase().includes('PICKUP')
-                ? 'Self Pickup'
-                : 'Home Delivery',
+              fulfilmentType:
+                String(o.fulfillmentType || o.fulfilmentType || '').toUpperCase().includes('WALK')
+                  ? 'Walk-in'
+                  : o.fulfilmentType === 'Table QR' || o.qrSource
+                    ? 'Table QR'
+                    : String(o.fulfilmentType || o.fulfillmentType || '').toUpperCase().includes('PICKUP')
+                      ? 'Self Pickup'
+                      : 'Home Delivery',
               status: st,
               stepIndex: this.resolveStepIndex(st)
             };

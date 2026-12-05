@@ -5,6 +5,8 @@ import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { OrderInboxApi } from '../../order-inbox/data-access/order-inbox.api';
 import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
+import { MerchantAlertWatcherService } from '../../../core/realtime/merchant-alert-watcher.service';
+import { AudioAlertService } from '../../../core/realtime/audio-alert.service';
 import { formatOrderDateTimeFull } from '../../order-inbox/utils/order-inbox.utils';
 
 export interface QueueOrder {
@@ -32,6 +34,8 @@ export interface QueueOrder {
 export class QueueBoardPageComponent implements OnInit, OnDestroy {
   private orderApi = inject(OrderInboxApi);
   private authStore = inject(MerchantAuthStore);
+  private alertWatcher = inject(MerchantAlertWatcherService);
+  private audio = inject(AudioAlertService);
   private sub = new Subscription();
 
   // View mode: 'kanban' | 'list'
@@ -63,21 +67,32 @@ export class QueueBoardPageComponent implements OnInit, OnDestroy {
         this.loadQueueOrders();
       })
     );
+    this.sub.add(
+      this.alertWatcher.ordersChanged$.subscribe(() => {
+        this.loadQueueOrders(true);
+      })
+    );
   }
 
   ngOnDestroy(): void {
     this.sub.unsubscribe();
   }
 
-  loadQueueOrders(): void {
-    this.isLoading.set(true);
+  loadQueueOrders(silent = false): void {
+    if (!silent) {
+      this.isLoading.set(true);
+    }
     this.orderApi.fetchOrders().subscribe({
       next: (res) => {
         const live = res.liveOrders || [];
         const mapped: QueueOrder[] = live.map((o: any) => {
+          const rawFulfil = String(o.fulfillmentType || o.fulfilmentType || '').toUpperCase();
           let orderType: 'Walk-in' | 'Online' | 'Table QR' = 'Online';
-          if (o.fulfilmentType === 'Self Pickup') orderType = 'Walk-in';
-          else if (o.fulfilmentType === 'Table QR') orderType = 'Table QR';
+          if (o.qrSource || rawFulfil.includes('TABLE QR') || rawFulfil.includes('QR')) {
+            orderType = 'Table QR';
+          } else if (rawFulfil.includes('WALK') || String(o.orderNumber || '').startsWith('WLK-')) {
+            orderType = 'Walk-in';
+          }
 
           const itemsText = o.items && o.items.length > 0
             ? o.items.map((i: any) => `${i.quantity || 1}x ${i.name || i.title || i.productName || 'Item'}`).join(', ')
@@ -85,8 +100,7 @@ export class QueueBoardPageComponent implements OnInit, OnDestroy {
 
           const resolvedAmount = o.amount ?? o.totalAmount ?? (o.totalAmountPaise != null ? Math.round(Number(o.totalAmountPaise) / 100) : 0);
 
-          const isPickup = String(o.fulfilmentType || o.fulfillmentType || '').toUpperCase().includes('PICKUP') ||
-            String(o.fulfillmentType || '').toUpperCase() === 'WALK_IN';
+          const isPickup = rawFulfil.includes('PICKUP') || rawFulfil.includes('WALK') || orderType === 'Table QR';
           const rawSt = String(o.status || '').toUpperCase();
           const queueStatus: QueueOrder['status'] =
             rawSt === 'OUT_FOR_DELIVERY'
@@ -97,8 +111,8 @@ export class QueueBoardPageComponent implements OnInit, OnDestroy {
 
           return {
             id: o.id || o.orderNumber,
-            token: o.token || (o.orderNumber ? o.orderNumber.replace(/[^0-9]/g, '').slice(-3) : 'Q-01'),
-            customerName: o.customerName || o.customer?.name || 'Online Customer',
+            token: o.token || o.pickupToken || (o.orderNumber ? o.orderNumber.replace(/[^0-9]/g, '').slice(-3) : 'Q-01'),
+            customerName: o.customerName || o.customer?.name || (orderType === 'Walk-in' ? 'Walk-in Guest' : 'Online Customer'),
             type: orderType,
             fulfilmentType: isPickup ? 'Self Pickup' : 'Home Delivery',
             itemsSummary: itemsText,
@@ -155,6 +169,7 @@ export class QueueBoardPageComponent implements OnInit, OnDestroy {
     this.queueList.update(list =>
       list.map(q => q.token === token ? { ...q, status: 'Called' } : q)
     );
+    this.audio.playNotificationSound(true);
     this.showToast(`📢 Calling Token ${token}! Please collect your order at counter.`);
   }
 

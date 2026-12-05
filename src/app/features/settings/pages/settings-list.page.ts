@@ -1,7 +1,13 @@
-﻿import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+﻿import { Component, signal, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { HttpClientAdapter } from '@nukkadnow/api-client';
+import { of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
+import { AudioAlertService } from '../../../core/realtime/audio-alert.service';
+
+const SETTINGS_STORAGE_KEY = 'nk_merchant_settings_v1';
 
 @Component({
   selector: 'merchant-settings-list-page',
@@ -11,41 +17,116 @@ import { RouterLink } from '@angular/router';
   styleUrls: ['./settings-list.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class SettingsListPageComponent {
+export class SettingsListPageComponent implements OnInit {
+  private readonly audio = inject(AudioAlertService);
+  private readonly http = inject(HttpClientAdapter);
+  private readonly router = inject(Router);
+
   // Sub-tabs: 'GENERAL' | 'SUBSCRIPTION'
   readonly activeSubTab = signal<'GENERAL' | 'SUBSCRIPTION'>('GENERAL');
 
-  // General Settings Toggles
-  readonly orderChimeSound = signal<boolean>(true);
+  // General Settings Toggles (orderChimeSound synced live with AudioAlertService)
+  readonly orderChimeSound = signal<boolean>(this.audio.preferences().orderSoundEnabled);
   readonly whatsappAlerts = signal<boolean>(true);
   readonly dailySummarySms = signal<boolean>(true);
   readonly autoAcceptOrders = signal<boolean>(false);
   readonly voiceAnnouncementLanguage = signal<string>('hi-IN');
 
-  // Plan Details
-  readonly currentPlanName = signal<string>('NukkadNow Pro Merchant');
-  readonly planPrice = signal<number>(999);
-  readonly renewalDate = signal<string>('15 Dec 2026');
+  // Plan Details (loaded from backend subscription service)
+  readonly currentPlanName = signal<string>('NukkadNow Starter Merchant');
+  readonly planPrice = signal<number>(0);
+  readonly renewalDate = signal<string>('—');
   readonly planStatus = signal<'Active' | 'Expiring Soon'>('Active');
 
   // Toast
   readonly toast = signal<string | null>(null);
 
+  ngOnInit(): void {
+    this.loadSavedLocalSettings();
+    this.loadBackendSummary();
+  }
+
+  private loadSavedLocalSettings(): void {
+    this.orderChimeSound.set(this.audio.preferences().orderSoundEnabled);
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SETTINGS_STORAGE_KEY) : null;
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (typeof parsed.whatsappAlerts === 'boolean') this.whatsappAlerts.set(parsed.whatsappAlerts);
+      if (typeof parsed.dailySummarySms === 'boolean') this.dailySummarySms.set(parsed.dailySummarySms);
+      if (typeof parsed.autoAcceptOrders === 'boolean') this.autoAcceptOrders.set(parsed.autoAcceptOrders);
+      if (typeof parsed.voiceAnnouncementLanguage === 'string') {
+        this.voiceAnnouncementLanguage.set(parsed.voiceAnnouncementLanguage);
+      }
+    } catch {}
+  }
+
+  private loadBackendSummary(): void {
+    this.http
+      .get<any>('/api/v1/merchant/subscriptions')
+      .pipe(catchError(() => of(null)))
+      .subscribe((res) => {
+        const sub = res?.data?.subscription;
+        if (sub) {
+          this.currentPlanName.set(sub.plan?.name || `NukkadNow ${sub.tier || 'Pro'} Merchant`);
+          this.planPrice.set(Math.round(Number(sub.plan?.monthlyPricePaise || 0) / 100));
+          if (sub.currentPeriodEnd) {
+            this.renewalDate.set(
+              new Date(sub.currentPeriodEnd).toLocaleDateString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+              })
+            );
+          }
+          this.planStatus.set(String(sub.status || '').toUpperCase().includes('GRACE') ? 'Expiring Soon' : 'Active');
+        }
+      });
+  }
+
   toggleSetting(settingSignal: ReturnType<typeof signal<boolean>>, label: string) {
     settingSignal.update(v => !v);
-    this.showToast(`${label} ${settingSignal() ? 'enabled' : 'disabled'}.`);
+    const enabled = settingSignal();
+
+    if (settingSignal === this.orderChimeSound) {
+      this.audio.setOrderSoundEnabled(enabled);
+      this.audio.setNotificationSoundEnabled(enabled);
+      if (enabled) {
+        this.audio.playOrderReceivedSound(true);
+      }
+    }
+
+    this.persistLocalSettings();
+    this.showToast(`${label} ${enabled ? 'enabled' : 'disabled'}.`);
   }
 
   saveAll() {
-    this.showToast('Store settings saved successfully!');
+    this.audio.setOrderSoundEnabled(this.orderChimeSound());
+    this.persistLocalSettings();
+    this.showToast('Store & audio settings saved!');
+  }
+
+  private persistLocalSettings(): void {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(
+        SETTINGS_STORAGE_KEY,
+        JSON.stringify({
+          whatsappAlerts: this.whatsappAlerts(),
+          dailySummarySms: this.dailySummarySms(),
+          autoAcceptOrders: this.autoAcceptOrders(),
+          voiceAnnouncementLanguage: this.voiceAnnouncementLanguage(),
+        })
+      );
+    } catch {}
   }
 
   downloadInvoices() {
-    this.showToast('Downloading subscription tax invoice (PDF)...');
+    void this.router.navigate(['/billing']);
   }
 
   upgradePlan() {
-    this.showToast('Redirecting to payment gateway for Annual Pro upgrade...');
+    void this.router.navigate(['/subscriptions']);
   }
 
   private showToast(msg: string) {

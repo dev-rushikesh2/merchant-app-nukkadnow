@@ -17,8 +17,23 @@
       <p class="page-subtitle">Track incoming live orders, preparation stages, and order history.</p>
     </div>
 
-    <!-- Sub-tab pill switcher -->
-    <nav class="subtab-switcher" aria-label="Order views">
+    <!-- Sub-tab pill switcher + Audio Bell Control -->
+    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+      <button
+        type="button"
+        (click)="toggleSound()"
+        [title]="isSoundEnabled() ? 'Mute order bell' : 'Enable order bell'"
+        style="border: 1.5px solid #E2E8F0; background: #FFFFFF; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; color: #0F172A;">
+        <span>{{ isSoundEnabled() ? '🔔' : '🔕' }}</span>
+        <span>{{ isSoundEnabled() ? 'Sound On' : 'Muted' }}</span>
+      </button>
+      <button
+        type="button"
+        (click)="testOrderSound()"
+        style="border: 1.5px solid #FED7AA; background: #FFF7ED; color: #EA580C; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer;">
+        Test Bell
+      </button>
+      <nav class="subtab-switcher" aria-label="Order views">
       <button 
         type="button" 
         class="subtab-btn" 
@@ -46,6 +61,7 @@
         <span>Order History</span>
       </button>
     </nav>
+    </div>
   </header>
 
   <!-- ============================================== -->
@@ -155,7 +171,7 @@
                 </div>
               </div>
 
-              <div class="fulfilment-pill" [class.pickup]="order.fulfilmentType === 'Self Pickup'">
+              <div class="fulfilment-pill" [class.pickup]="order.fulfilmentType !== 'Home Delivery'">
                 @if (order.fulfilmentType === 'Home Delivery') {
                   <svg viewBox="0 0 24 24" class="fulfil-svg" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1 .4-1 1v7c0 .6.4 1 1 1h1"/>
@@ -169,7 +185,7 @@
                     <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
                     <polyline points="9 22 9 12 15 12 15 22"/>
                   </svg>
-                  <span>Store Pickup</span>
+                  <span>{{ order.fulfilmentType }}</span>
                 }
               </div>
             </div>
@@ -239,7 +255,7 @@
                 <button type="button" class="btn-secondary" (click)="openOrderDetails(order.id)">
                   View Details
                 </button>
-                @if (order.fulfilmentType === 'Self Pickup') {
+                @if (order.fulfilmentType !== 'Home Delivery') {
                   <button type="button" class="btn-ready" (click)="markCompleted(order.id, $event)">
                     Handover / Complete ✓
                   </button>
