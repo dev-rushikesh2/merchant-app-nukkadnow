@@ -8,6 +8,8 @@ import { ToastService } from './core/feedback/toast.service';
 import { AndroidBackButtonService } from './core/navigation/android-back-button.service';
 import { MerchantPushNotificationService } from './core/push/push-notification.service';
 import { MerchantAlertWatcherService } from './core/realtime/merchant-alert-watcher.service';
+import { LanguageService } from './core/i18n/language.service';
+import { DomI18nService } from './core/i18n/dom-i18n.service';
 
 @Component({
   selector: 'merchant-root',
@@ -160,8 +162,11 @@ export class AppComponent implements OnInit {
   readonly backService = inject(AndroidBackButtonService);
   readonly pushService = inject(MerchantPushNotificationService);
   readonly alertWatcher = inject(MerchantAlertWatcherService);
+  readonly languageService = inject(LanguageService);
+  private readonly domI18n = inject(DomI18nService);
 
   ngOnInit(): void {
+    this.domI18n.initialize();
     this.backService.initialize();
     if (Capacitor.isNativePlatform()) {
       void SplashScreen.hide().catch(() => {});

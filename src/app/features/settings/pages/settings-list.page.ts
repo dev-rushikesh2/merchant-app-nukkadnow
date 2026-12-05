@@ -6,6 +6,8 @@ import { HttpClientAdapter } from '@nukkadnow/api-client';
 import { of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { AudioAlertService } from '../../../core/realtime/audio-alert.service';
+import { LanguageService } from '../../../core/i18n/language.service';
+import { AppLanguage } from '../../../core/i18n/translations';
 
 const SETTINGS_STORAGE_KEY = 'nk_merchant_settings_v1';
 
@@ -21,6 +23,7 @@ export class SettingsListPageComponent implements OnInit {
   private readonly audio = inject(AudioAlertService);
   private readonly http = inject(HttpClientAdapter);
   private readonly router = inject(Router);
+  readonly languageService = inject(LanguageService);
 
   // Sub-tabs: 'GENERAL' | 'SUBSCRIPTION'
   readonly activeSubTab = signal<'GENERAL' | 'SUBSCRIPTION'>('GENERAL');
@@ -127,6 +130,17 @@ export class SettingsListPageComponent implements OnInit {
 
   upgradePlan() {
     void this.router.navigate(['/subscriptions']);
+  }
+
+  selectLanguage(code: AppLanguage) {
+    this.languageService.setLanguage(code);
+    const msg =
+      code === 'hi'
+        ? 'भाषा बदलकर हिन्दी कर दी गई है'
+        : code === 'mr'
+          ? 'भाषा बदलून मराठी केली आहे'
+          : 'App language changed to English';
+    this.showToast(msg);
   }
 
   private showToast(msg: string) {

@@ -48,7 +48,8 @@ public class OrderMonitorService extends Service {
         String shopName = prefs.getString("shopName", "NukkadNow Merchant");
 
         Notification persistent = new NotificationCompat.Builder(this, CHANNEL_MONITOR_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_nukkadnow)
+                .setColor(0xFFEA580C)
                 .setContentTitle(shopName + " • Online")
                 .setContentText("Listening for incoming customer orders")
                 .setOngoing(true)
@@ -210,7 +211,8 @@ public class OrderMonitorService extends Service {
                     ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + getPackageName() + "/" + R.raw.order_received
             );
             Notification alert = new NotificationCompat.Builder(this, CHANNEL_ORDERS_ID)
-                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setSmallIcon(R.drawable.ic_stat_nukkadnow)
+                    .setColor(0xFFEA580C)
                     .setContentTitle(title)
                     .setContentText(body)
                     .setStyle(new NotificationCompat.BigTextStyle().bigText(body))

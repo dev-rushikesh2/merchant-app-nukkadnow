@@ -408,6 +408,8 @@ export class MerchantPushNotificationService {
               id,
               title,
               body,
+              smallIcon: 'ic_stat_nukkadnow',
+              iconColor: '#EA580C',
               channelId: MERCHANT_CHANNEL_ID,
               sound: 'order_received.wav',
               extra: { actionRoute },

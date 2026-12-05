@@ -1,6 +1,7 @@
 import { Component, ChangeDetectionStrategy, inject, output } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { StaffPermissionStore } from '../../core/permissions/staff-permission.store';
+import { LanguageService } from '../../core/i18n/language.service';
 
 @Component({
   selector: 'merchant-sidebar',
@@ -40,6 +41,18 @@ import { StaffPermissionStore } from '../../core/permissions/staff-permission.st
         </span>
         <span class="pin-badge">Switch PIN</span>
       </button>
+
+      <div class="sidebar-lang-strip" data-no-i18n>
+        @for (opt of languageService.options; track opt.code) {
+          <button
+            type="button"
+            class="sidebar-lang-btn"
+            [class.active]="languageService.lang() === opt.code"
+            (click)="languageService.setLanguage(opt.code)">
+            {{ opt.nativeLabel }}
+          </button>
+        }
+      </div>
 
       <nav class="nav-menu">
         <div class="nav-section">Operations</div>
@@ -346,11 +359,41 @@ import { StaffPermissionStore } from '../../core/permissions/staff-permission.st
         box-shadow: 0 4px 12px rgba(109, 40, 217, 0.3);
       }
     }
+
+    .sidebar-lang-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      margin: 8px 10px 4px;
+      padding: 4px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .sidebar-lang-btn {
+      border: none;
+      background: transparent;
+      color: #CBD5E1;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 4px;
+      border-radius: 7px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.15s ease;
+
+      &.active {
+        background: #7C3AED;
+        color: #FFFFFF;
+      }
+    }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SidebarComponent {
   readonly permStore = inject(StaffPermissionStore);
+  readonly languageService = inject(LanguageService);
   close = output<void>();
   switchPin = output<void>();
 

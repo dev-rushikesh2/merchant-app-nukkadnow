@@ -7,4 +7,5 @@
     <color name="splashBackground">#FFFFFF</color>
     <color name="statusBarBg">#F8F7FC</color>
     <color name="navBarBg">#FFFFFF</color>
+    <color name="notificationAccent">#EA580C</color>
 </resources>

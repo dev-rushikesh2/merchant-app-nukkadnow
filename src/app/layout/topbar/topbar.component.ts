@@ -5,6 +5,7 @@ import { OutletSwitcherStore, ShopLiveStatus } from '../../core/outlet-context/o
 import { TenantStore } from '../../core/tenant-context/tenant.store';
 import { StaffPermissionStore } from '../../core/permissions/staff-permission.store';
 import { StaffAccessApi } from '../../features/staff-access/data-access/staff-access.api';
+import { LanguageService } from '../../core/i18n/language.service';
 import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
 
 @Component({
@@ -48,6 +49,16 @@ import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
       </div>
 
       <div class="right-section">
+        <!-- Quick App Language Toggle (EN / हिं / म) -->
+        <button
+          type="button"
+          class="topbar-lang-btn"
+          data-no-i18n
+          (click)="languageService.cycleLanguage()"
+          title="Switch App Language (English / हिन्दी / मराठी)">
+          🌐 {{ languageService.getActiveOption().shortLabel }}
+        </button>
+
         <!-- Quick Terminal PIN Switcher (always accessible, even when Staff Mgmt is hidden) -->
         <button
           type="button"
@@ -307,6 +318,25 @@ import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
       display: flex;
       align-items: center;
       gap: 10px;
+    }
+
+    .topbar-lang-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 9px;
+      border-radius: 9999px;
+      background: #F5F3FF;
+      border: 1.5px solid #DDD6FE;
+      color: #4C1D95;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: pointer;
+
+      &:hover {
+        background: #EDE9FE;
+      }
     }
 
     .terminal-actor-pill {
@@ -608,6 +638,7 @@ export class TopbarComponent {
   tenantStore = inject(TenantStore);
   outletStore = inject(OutletSwitcherStore);
   permStore = inject(StaffPermissionStore);
+  readonly languageService = inject(LanguageService);
   private staffApi = inject(StaffAccessApi);
   private router = inject(Router);
 

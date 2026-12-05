@@ -9,6 +9,14 @@ const config: CapacitorConfig = {
     cleartext: true
   },
   plugins: {
+    LocalNotifications: {
+      smallIcon: 'ic_stat_nukkadnow',
+      iconColor: '#EA580C',
+      sound: 'order_received.wav'
+    },
+    PushNotifications: {
+      presentationOptions: ['badge', 'sound', 'alert']
+    },
     SplashScreen: {
       launchShowDuration: 450,
       launchAutoHide: true,

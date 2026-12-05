@@ -46,6 +46,24 @@
   <!-- ============================================== -->
   @if (activeSubTab() === 'GENERAL') {
     <div class="settings-content-stack">
+      <!-- 0. App Display Language Card -->
+      <section class="settings-card">
+        <h2 class="card-title">App Language</h2>
+        <p class="card-subtitle">Choose display language across the entire Merchant App.</p>
+        <div class="merchant-lang-grid" data-no-i18n>
+          @for (opt of languageService.options; track opt.code) {
+            <button
+              type="button"
+              class="merchant-lang-btn"
+              [class.active]="languageService.lang() === opt.code"
+              (click)="selectLanguage(opt.code)">
+              <span class="lang-native">{{ opt.nativeLabel }}</span>
+              <span class="lang-code">{{ opt.shortLabel }}</span>
+            </button>
+          }
+        </div>
+      </section>
+
       <!-- 1. Notification Preferences Card -->
       <section class="settings-card">
         <h2 class="card-title">Order Alerts & Notifications</h2>

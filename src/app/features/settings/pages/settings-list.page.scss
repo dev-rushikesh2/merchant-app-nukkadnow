@@ -445,3 +445,47 @@
     border-color: #DDD6FE;
   }
 }
+
+.merchant-lang-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.merchant-lang-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1.5px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.16s ease;
+
+  .lang-code {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: #E2E8F0;
+    color: #475569;
+  }
+
+  &.active {
+    background: linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%);
+    border-color: #6D28D9;
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(109, 40, 217, 0.25);
+
+    .lang-code {
+      background: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+    }
+  }
+}
