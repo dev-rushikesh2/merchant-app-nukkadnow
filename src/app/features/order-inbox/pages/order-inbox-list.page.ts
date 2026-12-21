@@ -13,6 +13,14 @@ import {
   formatOrderLiveTimestamp,
 } from '../utils/order-inbox.utils';
 
+export interface OrderAutoTimerMeta {
+  enabled: boolean;
+  prepMinutes: number;
+  startedAt: string;
+  readyAt: string;
+  targetFinalStatus: 'READY' | 'OUT_FOR_DELIVERY' | 'COMPLETED';
+}
+
 export interface MerchantOrder {
   id: string;
   orderNumber: string;
@@ -28,6 +36,7 @@ export interface MerchantOrder {
   status: 'New' | 'Preparing' | 'Ready' | 'Out for Delivery' | 'Completed' | 'Cancelled';
   stepIndex?: number; // 0: Accepted, 1: Preparing, 2: Ready, 3: Out for Delivery, 4: Delivered
   items?: any[];
+  autoTimer?: OrderAutoTimerMeta | null;
 }
 
 export interface PastOrder {
@@ -57,6 +66,13 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
   private audio = inject(AudioAlertService);
   private sub = new Subscription();
   private clockTimer: ReturnType<typeof setInterval> | null = null;
+  private countdownTimer: ReturnType<typeof setInterval> | null = null;
+  private expiredRefreshTriggered = new Set<string>();
+
+  readonly prepPresetOptions = [5, 10, 15, 20, 30];
+  readonly nowTickMs = signal<number>(Date.now());
+  readonly timerDraftMinutes = signal<Record<string, number>>({});
+  readonly timerDraftTarget = signal<Record<string, 'READY' | 'COMPLETED'>>({});
 
   readonly isSoundEnabled = computed(() => this.audio.preferences().orderSoundEnabled);
 
@@ -136,12 +152,31 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
         )
       );
     }, 30_000);
+
+    this.countdownTimer = setInterval(() => {
+      const now = Date.now();
+      this.nowTickMs.set(now);
+      for (const ord of this.orders()) {
+        if (ord.status === 'Preparing' && ord.autoTimer?.enabled && ord.autoTimer.readyAt) {
+          const endMs = new Date(ord.autoTimer.readyAt).getTime();
+          if (Number.isFinite(endMs) && now >= endMs + 1200 && !this.expiredRefreshTriggered.has(ord.id)) {
+            this.expiredRefreshTriggered.add(ord.id);
+            this.loadOrders(true);
+            break;
+          }
+        }
+      }
+    }, 1_000);
   }
 
   ngOnDestroy(): void {
     if (this.clockTimer) {
       clearInterval(this.clockTimer);
       this.clockTimer = null;
+    }
+    if (this.countdownTimer) {
+      clearInterval(this.countdownTimer);
+      this.countdownTimer = null;
     }
     this.sub.unsubscribe();
   }
@@ -224,7 +259,8 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
                       ? 'Self Pickup'
                       : 'Home Delivery',
               status: st,
-              stepIndex: this.resolveStepIndex(st)
+              stepIndex: this.resolveStepIndex(st),
+              autoTimer: o.autoTimer || null,
             };
           }));
           this.pastOrders.set(history);
@@ -279,18 +315,125 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
     this.historyFilter.set(hf);
   }
 
-  acceptOrder(orderId: string, event: Event, prepMinutes = 15) {
+  getSelectedMins(orderId: string): number {
+    return this.timerDraftMinutes()[orderId] ?? 15;
+  }
+
+  setSelectedMins(orderId: string, mins: number, event?: Event): void {
+    event?.stopPropagation();
+    const clamped = Math.min(180, Math.max(1, Math.round(Number(mins) || 15)));
+    this.timerDraftMinutes.update((map) => ({ ...map, [orderId]: clamped }));
+  }
+
+  getSelectedTarget(orderId: string): 'READY' | 'COMPLETED' {
+    return this.timerDraftTarget()[orderId] ?? 'READY';
+  }
+
+  toggleTargetStep(orderId: string, event: Event): void {
     event.stopPropagation();
-    this.orderApi.updateOrderStatus(orderId, 'Preparing', prepMinutes).subscribe({
-      next: () => {
+    const next = this.getSelectedTarget(orderId) === 'READY' ? 'COMPLETED' : 'READY';
+    this.timerDraftTarget.update((map) => ({ ...map, [orderId]: next }));
+  }
+
+  getRemainingSeconds(order: MerchantOrder): number {
+    const timer = order.autoTimer;
+    if (!timer?.enabled || !timer.readyAt) return 0;
+    const diff = Math.ceil((new Date(timer.readyAt).getTime() - this.nowTickMs()) / 1000);
+    return Math.max(0, diff);
+  }
+
+  formatCountdown(order: MerchantOrder): string {
+    const totalSec = this.getRemainingSeconds(order);
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  getTimerProgressPct(order: MerchantOrder): number {
+    const timer = order.autoTimer;
+    if (!timer?.enabled || !timer.startedAt || !timer.readyAt) return 0;
+    const startMs = new Date(timer.startedAt).getTime();
+    const endMs = new Date(timer.readyAt).getTime();
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return 100;
+    const pct = ((this.nowTickMs() - startMs) / (endMs - startMs)) * 100;
+    return Math.min(100, Math.max(4, Math.round(pct)));
+  }
+
+  acceptOrder(orderId: string, event: Event, prepMinutes?: number) {
+    event.stopPropagation();
+    const mins = prepMinutes ?? this.getSelectedMins(orderId);
+    const targetFinalStatus = this.getSelectedTarget(orderId);
+    this.expiredRefreshTriggered.delete(orderId);
+
+    this.orderApi.updateOrderStatus(orderId, 'Preparing', mins, {
+      autoAdvance: true,
+      targetFinalStatus,
+    }).subscribe({
+      next: (res) => {
+        const serverTimer = res?.data?.autoTimer || {
+          enabled: true,
+          prepMinutes: mins,
+          startedAt: new Date().toISOString(),
+          readyAt: new Date(Date.now() + mins * 60_000).toISOString(),
+          targetFinalStatus,
+        };
         this.orders.update(list =>
-          list.map(o => (o.id === orderId ? { ...o, status: 'Preparing', stepIndex: 1 } : o))
+          list.map(o =>
+            o.id === orderId
+              ? { ...o, status: 'Preparing', stepIndex: 1, autoTimer: serverTimer }
+              : o
+          )
         );
-        this.showToast(`Order ${orderId} accepted! Estimated prep time: ${prepMinutes} mins.`);
+        this.showToast(
+          `Confirmed! Auto-timer set for ${mins} min → auto ${targetFinalStatus === 'COMPLETED' ? 'Complete' : 'Ready'}.`
+        );
       },
       error: () => {
         this.showToast(`Error accepting order ${orderId}`);
       }
+    });
+  }
+
+  extendAutoTimer(order: MerchantOrder, extraMinutes: number, event: Event): void {
+    event.stopPropagation();
+    const remainingMins = Math.max(1, Math.ceil(this.getRemainingSeconds(order) / 60));
+    const nextMins = Math.min(180, remainingMins + extraMinutes);
+    const target = order.autoTimer?.targetFinalStatus || 'READY';
+    this.expiredRefreshTriggered.delete(order.id);
+
+    this.orderApi.updateOrderStatus(order.id, 'Preparing', nextMins, {
+      autoAdvance: true,
+      targetFinalStatus: target,
+    }).subscribe({
+      next: (res) => {
+        const serverTimer = res?.data?.autoTimer || {
+          enabled: true,
+          prepMinutes: nextMins,
+          startedAt: new Date().toISOString(),
+          readyAt: new Date(Date.now() + nextMins * 60_000).toISOString(),
+          targetFinalStatus: target,
+        };
+        this.orders.update(list =>
+          list.map(o => (o.id === order.id ? { ...o, autoTimer: serverTimer } : o))
+        );
+        this.showToast(`Timer updated to ${nextMins} min.`);
+      },
+      error: () => this.showToast('Could not update auto-timer.')
+    });
+  }
+
+  pauseAutoTimer(order: MerchantOrder, event: Event): void {
+    event.stopPropagation();
+    this.orderApi.updateOrderStatus(order.id, 'Preparing', order.autoTimer?.prepMinutes ?? 15, {
+      autoAdvance: false,
+    }).subscribe({
+      next: () => {
+        this.orders.update(list =>
+          list.map(o => (o.id === order.id ? { ...o, autoTimer: null } : o))
+        );
+        this.showToast('Auto-progression paused for this order.');
+      },
+      error: () => this.showToast('Could not pause auto-timer.')
     });
   }
 

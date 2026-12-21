@@ -10,6 +10,7 @@ import { MerchantPushNotificationService } from './core/push/push-notification.s
 import { MerchantAlertWatcherService } from './core/realtime/merchant-alert-watcher.service';
 import { LanguageService } from './core/i18n/language.service';
 import { DomI18nService } from './core/i18n/dom-i18n.service';
+import { MerchantTokenRefreshService } from './core/auth/merchant-token-refresh.service';
 
 @Component({
   selector: 'merchant-root',
@@ -164,10 +165,12 @@ export class AppComponent implements OnInit {
   readonly alertWatcher = inject(MerchantAlertWatcherService);
   readonly languageService = inject(LanguageService);
   private readonly domI18n = inject(DomI18nService);
+  private readonly tokenRefresh = inject(MerchantTokenRefreshService);
 
   ngOnInit(): void {
     this.domI18n.initialize();
     this.backService.initialize();
+    this.tokenRefresh.startAutoRefresh();
     if (Capacitor.isNativePlatform()) {
       void SplashScreen.hide().catch(() => {});
     }

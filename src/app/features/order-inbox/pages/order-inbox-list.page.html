@@ -232,6 +232,74 @@
               </div>
             </div>
 
+            <!-- Auto-Progress Prep Timer Strip (New & Preparing Orders) -->
+            @if (order.status === 'New') {
+              <div class="auto-timer-box" (click)="$event.stopPropagation()">
+                <div class="timer-top-row">
+                  <span class="timer-heading">⏱️ Prep Timer & Auto-Status</span>
+                  <button
+                    type="button"
+                    class="timer-target-toggle"
+                    (click)="toggleTargetStep(order.id, $event)">
+                    {{ getSelectedTarget(order.id) === 'COMPLETED' ? 'Auto → Completed' : 'Auto → Ready' }}
+                  </button>
+                </div>
+                <div class="timer-presets-row">
+                  @for (m of prepPresetOptions; track m) {
+                    <button
+                      type="button"
+                      class="timer-preset-pill"
+                      [class.selected]="getSelectedMins(order.id) === m"
+                      (click)="setSelectedMins(order.id, m, $event)">
+                      {{ m }}m
+                    </button>
+                  }
+                  <div class="timer-custom-input-wrap">
+                    <input
+                      type="number"
+                      min="1"
+                      max="180"
+                      class="timer-custom-input"
+                      [ngModel]="getSelectedMins(order.id)"
+                      (ngModelChange)="setSelectedMins(order.id, $event)"
+                      aria-label="Custom minutes" />
+                    <span class="timer-unit">min</span>
+                  </div>
+                </div>
+              </div>
+            } @else if (order.status === 'Preparing') {
+              <div class="auto-timer-live-box" (click)="$event.stopPropagation()">
+                @if (order.autoTimer?.enabled) {
+                  <div class="live-timer-head">
+                    <span class="live-countdown-badge">
+                      ⏱️ {{ formatCountdown(order) }}
+                    </span>
+                    <span class="live-timer-target">
+                      Auto-updating to
+                      <strong>{{ order.autoTimer?.targetFinalStatus === 'COMPLETED' ? 'Completed' : 'Ready' }}</strong>
+                    </span>
+                    <div class="live-timer-mini-btns">
+                      <button type="button" class="mini-timer-btn" (click)="extendAutoTimer(order, 5, $event)">+5m</button>
+                      <button type="button" class="mini-timer-btn mute" (click)="pauseAutoTimer(order, $event)">Pause</button>
+                    </div>
+                  </div>
+                  <div class="live-progress-track">
+                    <div class="live-progress-fill" [style.width.%]="getTimerProgressPct(order)"></div>
+                  </div>
+                } @else {
+                  <div class="live-timer-head">
+                    <span class="live-timer-target">Manual mode — want automatic status completion?</span>
+                    <button
+                      type="button"
+                      class="mini-timer-btn"
+                      (click)="acceptOrder(order.id, $event, getSelectedMins(order.id))">
+                      ⏱️ Start {{ getSelectedMins(order.id) }}m Auto-Timer
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+
             <!-- Action Buttons Footer -->
             <div class="order-card-actions" (click)="$event.stopPropagation()">
               @if (order.status === 'New') {
@@ -242,7 +310,7 @@
                   <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2.5">
                     <polyline points="20 6 9 17 4 12"/>
                   </svg>
-                  Accept Order
+                  Confirm &amp; Start {{ getSelectedMins(order.id) }}m Timer
                 </button>
               } @else if (order.status === 'Preparing') {
                 <button type="button" class="btn-secondary" (click)="openOrderDetails(order.id)">

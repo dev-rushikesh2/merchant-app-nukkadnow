@@ -34,10 +34,19 @@ export class OrderInboxApi {
   updateOrderStatus(
     orderId: string,
     status: 'New' | 'Preparing' | 'Ready' | 'OUT_FOR_DELIVERY' | 'Out for Delivery' | 'Completed' | 'Cancelled',
-    prepMinutes?: number
+    prepMinutes?: number,
+    options?: {
+      autoAdvance?: boolean;
+      targetFinalStatus?: 'READY' | 'OUT_FOR_DELIVERY' | 'COMPLETED';
+    }
   ): Observable<any> {
     const cleanId = encodeURIComponent(orderId.replace('#', ''));
-    return this.http.patch<any>(`${this.baseUrl}/${cleanId}/status`, { status, prepMinutes });
+    return this.http.patch<any>(`${this.baseUrl}/${cleanId}/status`, {
+      status,
+      ...(prepMinutes !== undefined ? { prepMinutes } : {}),
+      ...(options?.autoAdvance !== undefined ? { autoAdvance: options.autoAdvance } : {}),
+      ...(options?.targetFinalStatus ? { targetFinalStatus: options.targetFinalStatus } : {}),
+    });
   }
 
   getOrderDetails(orderId: string): Observable<any> {

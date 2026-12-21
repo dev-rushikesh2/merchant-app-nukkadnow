@@ -2,46 +2,41 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthStateService, TokenStorageService } from '@nukkadnow/auth-client';
 import { isApprovedMerchantUser } from './merchant-auth.utils';
+import { MerchantTokenRefreshService } from './merchant-token-refresh.service';
 
-function isTokenExpired(token: string | null): boolean {
-  if (!token) return true;
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return true;
-    const base64Url = parts[1];
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-    const jsonPayload = decodeURIComponent(
-      atob(base64)
-        .split('')
-        .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-        .join('')
-    );
-    const payload = JSON.parse(jsonPayload);
-    if (!payload.exp) return false;
-    return Date.now() >= payload.exp * 1000;
-  } catch {
-    return true;
-  }
-}
-
-export const merchantAuthGuard: CanActivateFn = () => {
+export const merchantAuthGuard: CanActivateFn = async () => {
   const authState = inject(AuthStateService);
   const tokenStorage = inject(TokenStorageService);
+  const refreshService = inject(MerchantTokenRefreshService);
   const router = inject(Router);
 
   const token = tokenStorage.getAccessToken();
+  const refreshToken = tokenStorage.getRefreshToken();
   const user = authState.user();
   const hasRegisteredTenant = isApprovedMerchantUser(user);
 
-  if (authState.isAuthenticated() && !isTokenExpired(token) && hasRegisteredTenant) {
+  // Fast path: valid stored session and non-expired access token
+  if (authState.isAuthenticated() && !refreshService.isTokenExpiredOrExpiring(token) && hasRegisteredTenant) {
     return true;
   }
 
-  // Token missing, expired, or unregistered/unapproved merchant: clear session and show welcome/splash screen
+  // Persistent session path: access token expired or missing, but refresh token exists
+  if (refreshToken && hasRegisteredTenant) {
+    const outcome = await refreshService.refreshAccessToken();
+    if (outcome.ok) {
+      return true;
+    }
+    // Keep the shop user logged in when offline or gateway is temporarily unreachable
+    if (outcome.networkFailure) {
+      return true;
+    }
+  }
+
+  // No refresh token, unapproved merchant, or backend explicitly revoked the session
   tokenStorage.clear();
   authState.logout();
   localStorage.removeItem('nk_active_tenant_id');
   localStorage.removeItem('nk_active_merchant_meta');
-  router.navigate(['/auth/login'], { replaceUrl: true });
+  void router.navigate(['/auth/login'], { replaceUrl: true });
   return false;
 };

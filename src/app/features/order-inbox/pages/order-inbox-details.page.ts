@@ -20,11 +20,19 @@ export interface OrderItemDetail {
   instructions?: string;
 }
 
+export interface DetailedAutoTimer {
+  enabled: boolean;
+  prepMinutes: number;
+  startedAt: string;
+  readyAt: string;
+  targetFinalStatus: 'READY' | 'OUT_FOR_DELIVERY' | 'COMPLETED';
+}
+
 export interface DetailedOrder {
   id: string;
   orderNumber: string;
   receivedTime: string;
-  status: 'New' | 'Preparing' | 'Ready' | 'Completed' | 'Cancelled';
+  status: 'New' | 'Preparing' | 'Ready' | 'Out for Delivery' | 'Completed' | 'Cancelled';
   customerName: string;
   customerPhone: string;
   fulfillmentType: 'Home Delivery' | 'Self Pickup';
@@ -42,6 +50,7 @@ export interface DetailedOrder {
   grandTotal: number;
   customerNote?: string;
   token: string;
+  autoTimer?: DetailedAutoTimer | null;
 }
 
 @Component({
@@ -392,25 +401,83 @@ export interface DetailedOrder {
             </div>
           </div>
 
-          <!-- 4. Sticky Primary Action Bar -->
+          <!-- 4. Sticky Primary Action Bar + Auto-Progress Timer -->
           <div class="detail-card action-cta-card">
             @if (currentOrder().status === 'New') {
-              <button type="button" class="btn-action-primary emerald" (click)="updateStatus('Preparing')">
+              <div class="detail-timer-box">
+                <div class="detail-timer-head">
+                  <span>⏱️ Auto-Status Prep Timer</span>
+                  <button
+                    type="button"
+                    class="detail-target-pill"
+                    (click)="toggleAutoTarget()">
+                    {{ autoTarget() === 'COMPLETED' ? 'Auto → Completed' : 'Auto → Ready' }}
+                  </button>
+                </div>
+                <div class="detail-timer-presets">
+                  @for (m of prepPresetOptions; track m) {
+                    <button
+                      type="button"
+                      class="detail-preset-btn"
+                      [class.active]="selectedPrepMins() === m"
+                      (click)="selectedPrepMins.set(m)">
+                      {{ m }}m
+                    </button>
+                  }
+                  <div class="detail-custom-mins">
+                    <input
+                      type="number"
+                      min="1"
+                      max="180"
+                      [ngModel]="selectedPrepMins()"
+                      (ngModelChange)="setCustomPrepMins($event)" />
+                    <span>min</span>
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="btn-action-primary emerald" (click)="acceptWithAutoTimer()">
                 <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2.5">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
-                Accept Order (Start Prep)
+                Confirm &amp; Start {{ selectedPrepMins() }}m Timer
               </button>
               <button type="button" class="btn-action-secondary red" (click)="updateStatus('Cancelled')">
                 Reject Order
               </button>
             } @else if (currentOrder().status === 'Preparing') {
+              @if (currentOrder().autoTimer?.enabled) {
+                <div class="detail-live-timer">
+                  <div class="detail-live-top">
+                    <span class="detail-countdown-pill">⏱️ {{ detailCountdown() }}</span>
+                    <span class="detail-live-desc">
+                      Auto → <strong>{{ currentOrder().autoTimer?.targetFinalStatus === 'COMPLETED' ? 'Completed' : 'Ready' }}</strong>
+                    </span>
+                  </div>
+                  <div class="detail-live-actions">
+                    <button type="button" class="detail-mini-btn" (click)="extendDetailTimer(5)">+5 min</button>
+                    <button type="button" class="detail-mini-btn mute" (click)="pauseDetailTimer()">Pause Auto</button>
+                  </div>
+                </div>
+              } @else {
+                <button type="button" class="detail-mini-btn" style="width: 100%; margin-bottom: 6px;" (click)="acceptWithAutoTimer()">
+                  ⏱️ Start {{ selectedPrepMins() }}m Auto-Timer
+                </button>
+              }
               <button type="button" class="btn-action-primary purple" (click)="updateStatus('Ready')">
-                Mark Order Ready for Pickup
+                Mark Order Ready Now
               </button>
             } @else if (currentOrder().status === 'Ready') {
+              @if (currentOrder().fulfillmentType === 'Home Delivery') {
+                <button type="button" class="btn-action-primary purple" (click)="updateStatus('OUT_FOR_DELIVERY')">
+                  🛵 Out for Delivery
+                </button>
+              }
               <button type="button" class="btn-action-primary emerald" (click)="updateStatus('Completed')">
                 Complete Handover
+              </button>
+            } @else if (currentOrder().status === 'Out for Delivery') {
+              <button type="button" class="btn-action-primary emerald" (click)="updateStatus('Completed')">
+                ✓ Mark Delivered &amp; Completed
               </button>
             } @else {
               <div class="order-finished-badge">
@@ -1188,6 +1255,115 @@ export interface DetailedOrder {
       border-radius: 10px;
     }
 
+    .detail-timer-box,
+    .detail-live-timer {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .detail-live-timer {
+      background: #FAF5FF;
+      border-color: #DDD6FE;
+    }
+
+    .detail-timer-head,
+    .detail-live-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #1E1B4B;
+    }
+
+    .detail-target-pill {
+      border: 1px solid #DDD6FE;
+      background: #F5F3FF;
+      color: #6D28D9;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .detail-timer-presets,
+    .detail-live-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .detail-preset-btn,
+    .detail-mini-btn {
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+
+      &.active {
+        background: #6D28D9;
+        border-color: #6D28D9;
+        color: #FFFFFF;
+      }
+
+      &.mute {
+        color: #64748B;
+      }
+    }
+
+    .detail-custom-mins {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      padding: 2px 7px;
+      margin-left: auto;
+
+      input {
+        width: 40px;
+        border: none;
+        outline: none;
+        font-size: 12px;
+        font-weight: 700;
+        text-align: center;
+      }
+
+      span {
+        font-size: 11px;
+        color: #64748B;
+      }
+    }
+
+    .detail-countdown-pill {
+      background: #6D28D9;
+      color: #FFFFFF;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .detail-live-desc {
+      font-size: 12px;
+      color: #4C1D95;
+    }
+
     @media print {
       .details-header,
       .grid-side-col,
@@ -1260,7 +1436,22 @@ export class OrderDetailPageComponent implements OnInit, OnDestroy {
 
   readonly staffNotes = signal<string[]>([]);
   readonly newNote = signal<string>('');
+  readonly prepPresetOptions = [5, 10, 15, 20, 30];
+  readonly selectedPrepMins = signal<number>(15);
+  readonly autoTarget = signal<'READY' | 'COMPLETED'>('READY');
+  readonly nowTickMs = signal<number>(Date.now());
+  private countdownTimer: ReturnType<typeof setInterval> | null = null;
+  private autoRefreshTriggered = false;
   private readonly destroy$ = new Subject<void>();
+
+  readonly detailCountdown = computed(() => {
+    const timer = this.currentOrder().autoTimer;
+    if (!timer?.enabled || !timer.readyAt) return '00:00';
+    const diff = Math.max(0, Math.ceil((new Date(timer.readyAt).getTime() - this.nowTickMs()) / 1000));
+    const m = Math.floor(diff / 60);
+    const s = diff % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  });
 
   readonly maskedPhone = computed(() => {
     const raw = this.currentOrder().customerPhone;
@@ -1284,9 +1475,26 @@ export class OrderDetailPageComponent implements OnInit, OnDestroy {
       .subscribe(() => {
         this.router.navigate(['/order-inbox']);
       });
+
+    this.countdownTimer = setInterval(() => {
+      const now = Date.now();
+      this.nowTickMs.set(now);
+      const ord = this.currentOrder();
+      if (ord.status === 'Preparing' && ord.autoTimer?.enabled && ord.autoTimer.readyAt) {
+        const readyMs = new Date(ord.autoTimer.readyAt).getTime();
+        if (Number.isFinite(readyMs) && now >= readyMs + 1200 && !this.autoRefreshTriggered && ord.id) {
+          this.autoRefreshTriggered = true;
+          this.fetchOrder(ord.id);
+        }
+      }
+    }, 1000);
   }
 
   ngOnDestroy(): void {
+    if (this.countdownTimer) {
+      clearInterval(this.countdownTimer);
+      this.countdownTimer = null;
+    }
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -1326,11 +1534,13 @@ export class OrderDetailPageComponent implements OnInit, OnDestroy {
               ? 'Completed'
               : rawStatus === 'CANCELLED'
                 ? 'Cancelled'
-                : rawStatus === 'READY' || rawStatus === 'READY_FOR_PICKUP'
-                  ? 'Ready'
-                  : rawStatus === 'PREPARING' || rawStatus === 'ACCEPTED' || rawStatus === 'OUT_FOR_DELIVERY'
-                    ? 'Preparing'
-                    : 'New';
+                : rawStatus === 'OUT_FOR_DELIVERY' || rawStatus === 'OUT FOR DELIVERY'
+                  ? 'Out for Delivery'
+                  : rawStatus === 'READY' || rawStatus === 'READY_FOR_PICKUP'
+                    ? 'Ready'
+                    : rawStatus === 'PREPARING' || rawStatus === 'ACCEPTED'
+                      ? 'Preparing'
+                      : 'New';
 
           const isPickup = String(ord.fulfilmentType || ord.fulfillmentType || '').toUpperCase().includes('PICKUP');
           const resolvedFulfillment: DetailedOrder['fulfillmentType'] = isPickup ? 'Self Pickup' : 'Home Delivery';
@@ -1373,8 +1583,10 @@ export class OrderDetailPageComponent implements OnInit, OnDestroy {
             tax,
             discount,
             grandTotal,
-            items
+            items,
+            autoTimer: ord.autoTimer || null,
           });
+          this.autoRefreshTriggered = false;
         }
         this.isLoading.set(false);
       },
@@ -1437,11 +1649,87 @@ export class OrderDetailPageComponent implements OnInit, OnDestroy {
     }
   }
 
-  updateStatus(newStatus: 'New' | 'Preparing' | 'Ready' | 'Completed' | 'Cancelled'): void {
+  setCustomPrepMins(raw: any): void {
+    const mins = Math.min(180, Math.max(1, Math.round(Number(raw) || 15)));
+    this.selectedPrepMins.set(mins);
+  }
+
+  toggleAutoTarget(): void {
+    this.autoTarget.update(t => (t === 'READY' ? 'COMPLETED' : 'READY'));
+  }
+
+  acceptWithAutoTimer(): void {
     const orderId = this.currentOrder().id || this.orderId();
-    this.orderApi.updateOrderStatus(orderId, newStatus).subscribe({
+    const mins = this.selectedPrepMins();
+    const target = this.autoTarget();
+    this.autoRefreshTriggered = false;
+
+    this.orderApi.updateOrderStatus(orderId, 'Preparing', mins, {
+      autoAdvance: true,
+      targetFinalStatus: target,
+    }).subscribe({
+      next: (res) => {
+        const serverTimer = res?.data?.autoTimer || {
+          enabled: true,
+          prepMinutes: mins,
+          startedAt: new Date().toISOString(),
+          readyAt: new Date(Date.now() + mins * 60_000).toISOString(),
+          targetFinalStatus: target,
+        };
+        this.currentOrder.update(o => ({ ...o, status: 'Preparing', autoTimer: serverTimer }));
+      },
+      error: (err) => {
+        this.errorMessage.set(err?.error?.message || 'Failed to start auto-status timer.');
+      }
+    });
+  }
+
+  extendDetailTimer(extraMins: number): void {
+    const cur = this.currentOrder();
+    const orderId = cur.id || this.orderId();
+    const remMs = cur.autoTimer?.readyAt ? new Date(cur.autoTimer.readyAt).getTime() - Date.now() : 0;
+    const nextMins = Math.min(180, Math.max(1, Math.ceil(Math.max(0, remMs) / 60_000) + extraMins));
+    const target = cur.autoTimer?.targetFinalStatus || 'READY';
+    this.autoRefreshTriggered = false;
+
+    this.orderApi.updateOrderStatus(orderId, 'Preparing', nextMins, {
+      autoAdvance: true,
+      targetFinalStatus: target,
+    }).subscribe({
+      next: (res) => {
+        const serverTimer = res?.data?.autoTimer || {
+          enabled: true,
+          prepMinutes: nextMins,
+          startedAt: new Date().toISOString(),
+          readyAt: new Date(Date.now() + nextMins * 60_000).toISOString(),
+          targetFinalStatus: target,
+        };
+        this.currentOrder.update(o => ({ ...o, autoTimer: serverTimer }));
+      },
+      error: () => {}
+    });
+  }
+
+  pauseDetailTimer(): void {
+    const cur = this.currentOrder();
+    const orderId = cur.id || this.orderId();
+    this.orderApi.updateOrderStatus(orderId, 'Preparing', cur.autoTimer?.prepMinutes ?? 15, {
+      autoAdvance: false,
+    }).subscribe({
       next: () => {
-        this.currentOrder.update(o => ({ ...o, status: newStatus }));
+        this.currentOrder.update(o => ({ ...o, autoTimer: null }));
+      },
+      error: () => {}
+    });
+  }
+
+  updateStatus(newStatus: 'New' | 'Preparing' | 'Ready' | 'OUT_FOR_DELIVERY' | 'Completed' | 'Cancelled'): void {
+    const orderId = this.currentOrder().id || this.orderId();
+    const displayStatus: DetailedOrder['status'] =
+      newStatus === 'OUT_FOR_DELIVERY' ? 'Out for Delivery' : newStatus;
+    this.orderApi.updateOrderStatus(orderId, newStatus, undefined, { autoAdvance: false }).subscribe({
+      next: () => {
+        this.currentOrder.update(o => ({ ...o, status: displayStatus, autoTimer: null }));
       },
       error: (err) => {
         this.errorMessage.set(err?.error?.message || 'Failed to update order status.');

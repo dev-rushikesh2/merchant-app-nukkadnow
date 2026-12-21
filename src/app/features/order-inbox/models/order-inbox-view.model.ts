@@ -8,6 +8,14 @@ export interface OrderItemDetail {
   notes?: string;
 }
 
+export interface OrderAutoTimer {
+  enabled: boolean;
+  prepMinutes: number;
+  startedAt: string;
+  readyAt: string;
+  targetFinalStatus: 'READY' | 'OUT_FOR_DELIVERY' | 'COMPLETED';
+}
+
 export interface OrderInboxItem {
   id: string;
   orderNumber: string;
@@ -23,6 +31,7 @@ export interface OrderInboxItem {
   receivedAgo: string;
   prepMinutes?: number;
   countdownMinutes?: number;
+  autoTimer?: OrderAutoTimer | null;
 }
 
 export type OrderInboxViewModel = any;

@@ -339,6 +339,13 @@ export const MERCHANT_TRANSLATIONS: Record<string, TranslationPair> = {
   'Active Kitchen Cap': { hi: 'किचन सक्रिय सीमा', mr: 'सक्रिय किचन मर्यादा' },
   'Max Concurrent In-Kitchen': { hi: 'एक साथ अधिकतम किचन ऑर्डर', mr: 'एकाच वेळी कमाल किचन ऑर्डर्स' },
   'Kitchen Prep Time (Minutes)': { hi: 'किचन तैयारी समय (मिनट)', mr: 'किचन तयारी वेळ (मिनिटे)' },
+  '⏱️ Prep Timer & Auto-Status': { hi: '⏱️ तैयारी टाइमर व ऑटो-स्थिति', mr: '⏱️ तयारी टायमर व ऑटो-स्थिती' },
+  '⏱️ Auto-Status Prep Timer': { hi: '⏱️ ऑटो-स्थिति तैयारी टाइमर', mr: '⏱️ ऑटो-स्थिती तयारी टायमर' },
+  'Auto → Ready': { hi: 'ऑटो → तैयार', mr: 'ऑटो → तयार' },
+  'Auto → Completed': { hi: 'ऑटो → पूर्ण', mr: 'ऑटो → पूर्ण' },
+  'Mark Order Ready Now': { hi: 'अभी तैयार चिह्नित करें', mr: 'आता तयार चिन्हांकित करा' },
+  'Pause': { hi: 'रोकें', mr: 'थांबवा' },
+  'Pause Auto': { hi: 'ऑटो रोकें', mr: 'ऑटो थांबवा' },
   'Preparation Time': { hi: 'तैयारी का समय', mr: 'तयारीची वेळ' },
   'Prep Lead Time': { hi: 'तैयारी लीड समय', mr: 'तयारीसाठी लागणारा वेळ' },
   'Add Kitchen Blackout Window': { hi: 'किचन विराम समय जोड़ें', mr: 'किचन ब्रेक वेळ जोडा' },
@@ -532,6 +539,16 @@ const MERCHANT_PATTERN_RULES: Array<{
     regex: /^(\d+)\s+Orders$/i,
     hi: (_, n) => `${n} ऑर्डर`,
     mr: (_, n) => `${n} ऑर्डर्स`,
+  },
+  {
+    regex: /^Confirm\s*&\s*Start\s+(\d+)m\s+Timer$/i,
+    hi: (_, m) => `पुष्टि करें व ${m} मि. टाइमर शुरू करें`,
+    mr: (_, m) => `निश्चित करा व ${m} मि. टायमर सुरू करा`,
+  },
+  {
+    regex: /^⏱️\s*Start\s+(\d+)m\s+Auto-Timer$/i,
+    hi: (_, m) => `⏱️ ${m} मि. ऑटो-टाइमर शुरू करें`,
+    mr: (_, m) => `⏱️ ${m} मि. ऑटो-टायमर सुरू करा`,
   },
 ];
 
