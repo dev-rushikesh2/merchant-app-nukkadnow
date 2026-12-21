@@ -1,80 +1,121 @@
-﻿<div class="pos-viewport">
+﻿<div class="pos-viewport" [class.printer-58mm]="settings().printerWidth === '58mm'" [class.printer-80mm]="settings().printerWidth === '80mm'">
   <!-- Toast Notification -->
   @if (posToast()) {
-    <aside class="pos-toast" role="alert">
+    <aside class="pos-toast no-print" role="alert">
       <span>{{ posToast() }}</span>
     </aside>
   }
 
-  <!-- Header -->
-  <header class="pos-header">
+  <!-- Top Command Header -->
+  <header class="pos-header no-print">
     <div class="header-titles">
       <div class="title-meta-row">
-        <h1 class="page-title">Walk-in Order & Counter POS</h1>
-        <span class="register-pill">Counter 1 • Active</span>
+        <h1 class="page-title">Counter POS</h1>
+        <div class="mode-switch-pill" role="group" aria-label="POS Mode">
+          <button
+            type="button"
+            class="mode-btn"
+            [class.active]="settings().mode === 'retail'"
+            (click)="setPosMode('retail')">
+            🛒 Retail
+          </button>
+          <button
+            type="button"
+            class="mode-btn"
+            [class.active]="settings().mode === 'food'"
+            (click)="setPosMode('food')">
+            🍽️ Food / KOT
+          </button>
+        </div>
+        @if (offlineQueue().length > 0) {
+          <button
+            type="button"
+            class="offline-sync-pill"
+            [disabled]="isSyncingOffline()"
+            (click)="syncOfflineQueue()">
+            ⚡ {{ isSyncingOffline() ? 'Syncing...' : (offlineQueue().length + ' Offline Bill' + (offlineQueue().length > 1 ? 's' : '') + ' • Sync') }}
+          </button>
+        }
       </div>
-      <p class="page-subtitle">Fast touch billing with instant token creation and kitchen dispatch.</p>
+      <p class="page-subtitle">
+        F2 Search • F4 Hold • F6 Quick Add • F8 Cash • F9 UPI QR • F10 Pay
+      </p>
     </div>
 
     <div class="header-actions">
-      <a routerLink="/queue-board" class="btn-view-kds">
-        <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
-          <line x1="8" y1="21" x2="16" y2="21"/>
-          <line x1="12" y1="17" x2="12" y2="21"/>
-        </svg>
-        <span>Open KDS Display</span>
+      <button type="button" class="pos-action-btn" (click)="openQuickAdd()" title="Add unlisted item (F6)">
+        ⚡ Quick Add
+      </button>
+      <button type="button" class="pos-action-btn" (click)="heldDrawerOpen.set(true)" title="Held Bills (F4)">
+        ⏸️ Held
+        @if (heldBills().length > 0) {
+          <span class="action-badge">{{ heldBills().length }}</span>
+        }
+      </button>
+      <button type="button" class="pos-action-btn" (click)="openOps('khata')" title="Customer Khata / Udhaar Ledger">
+        📒 Khata
+      </button>
+      <button type="button" class="pos-action-btn" (click)="openOps('returns')" title="Recent Bills & Returns">
+        ↩️ Returns
+      </button>
+      <button type="button" class="pos-action-btn" (click)="openOps('shift')" title="Shift & Cash Drawer Z-Report">
+        💼 Shift
+      </button>
+      <button type="button" class="pos-action-btn icon-only" (click)="settingsOpen.set(true)" title="POS Settings">
+        ⚙️
+      </button>
+      <a routerLink="/queue-board" class="pos-action-btn kds-btn">
+        🖥️ KDS
       </a>
     </div>
   </header>
 
-  <!-- Mobile View Toggle Tabs (Visible on mobile screens < 992px) -->
-  <nav class="pos-mobile-toggle" aria-label="POS Views">
-    <button 
-      type="button" 
-      class="mobile-view-btn" 
+  <!-- Mobile View Toggle Tabs (< 992px) -->
+  <nav class="pos-mobile-toggle no-print" aria-label="POS Views">
+    <button
+      type="button"
+      class="mobile-view-btn"
       [class.active]="activeMobileView() === 'catalog'"
       (click)="setActiveMobileView('catalog')">
-      <span class="btn-text">🏷️ Catalogue ({{ filteredProducts().length }})</span>
+      🏷️ Items ({{ filteredProducts().length }})
     </button>
-    <button 
-      type="button" 
-      class="mobile-view-btn" 
+    <button
+      type="button"
+      class="mobile-view-btn"
       [class.active]="activeMobileView() === 'ticket'"
       (click)="setActiveMobileView('ticket')">
-      <span class="btn-text">🛒 Ticket ({{ cartItemsCount() }})</span>
-      @if (grandTotal() > 0) {
-        <span class="mobile-ticket-badge">₹{{ grandTotal() }}</span>
+      🛒 Bill ({{ cartItemsCount() }})
+      @if (billCalc().grandTotalPaise > 0) {
+        <span class="mobile-ticket-badge">{{ fmt(billCalc().grandTotalPaise) }}</span>
       }
     </button>
   </nav>
 
-  <!-- POS Split View: 2 Columns on Desktop, Switchable / Stacked on Mobile -->
-  <div class="pos-layout-grid">
-    <!-- LEFT PANEL: Product Catalog & Search -->
-    <section 
-      class="products-catalog-panel" 
-      [class.mobile-hidden]="activeMobileView() !== 'catalog'">
-      
-      <!-- Search & Barcode Scan Row -->
+  <!-- MAIN SPLIT LAYOUT -->
+  <div class="pos-layout-grid no-print">
+    <!-- LEFT: CATALOG -->
+    <section class="products-catalog-panel" [class.mobile-hidden]="activeMobileView() !== 'catalog'">
+      <!-- Search & Real Barcode Scanner Bar -->
       <div class="search-scan-bar">
         <div class="pos-search-wrap">
           <svg viewBox="0 0 24 24" class="search-svg" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="11" cy="11" r="8"/>
             <line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
-          <input 
-            type="text" 
-            class="pos-search-input" 
-            placeholder="Search items or type SKU..." 
+          <input
+            #searchInput
+            type="text"
+            class="pos-search-input"
+            placeholder="Scan barcode or search item / SKU... (F2)"
             [ngModel]="searchQuery()"
-            (ngModelChange)="searchQuery.set($event)" />
+            (ngModelChange)="searchQuery.set($event)"
+            (keydown.enter)="onSearchEnter()" />
           @if (searchQuery()) {
-            <button type="button" class="btn-clear-search" (click)="searchQuery.set('')">×</button>
+            <button type="button" class="btn-clear-search" (click)="searchQuery.set(''); focusSearch()">×</button>
           }
         </div>
 
-        <button type="button" class="btn-scan-barcode" (click)="simulateBarcodeScan()" title="Simulate Barcode Scan">
+        <button type="button" class="btn-scan-barcode" (click)="openScanner()" title="Scan Barcode">
           <svg viewBox="0 0 24 24" class="scan-svg" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14M21 5v14"/>
           </svg>
@@ -82,12 +123,28 @@
         </button>
       </div>
 
-      <!-- Category Filter Pills (Dynamic from Active Merchant Catalogue) -->
+      <!-- Auto-Ranked Fast-Moving / Favorites Strip -->
+      @if (favoriteProducts().length > 0 && !searchQuery() && activeCategory() === 'All') {
+        <div class="favorites-strip">
+          <span class="fav-label">⭐ Fast</span>
+          <div class="fav-pills">
+            @for (fav of favoriteProducts(); track fav.id) {
+              <button type="button" class="fav-chip" (click)="onProductTap(fav)">
+                <span>{{ fav.emoji }}</span>
+                <span class="fav-name">{{ fav.name }}</span>
+                <strong>{{ fmt(fav.pricePaise) }}</strong>
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Category Pills -->
       <div class="category-pills-row">
         @for (cat of dynamicCategories(); track cat) {
-          <button 
-            type="button" 
-            class="cat-pill" 
+          <button
+            type="button"
+            class="cat-pill"
             [class.active]="activeCategory() === cat"
             (click)="setCategory(cat)">
             {{ getCategoryBadge(cat) }}
@@ -95,253 +152,269 @@
         }
       </div>
 
-      <!-- Loading State -->
+      <!-- Products Grid -->
       @if (isLoading()) {
         <div class="pos-loading-state">
           <div class="pos-spinner"></div>
-          <span>Loading catalog items...</span>
+          <span>Loading live catalogue...</span>
         </div>
       } @else {
-        <!-- Product Tiles Grid -->
         <div class="product-tiles-grid">
           @for (prod of filteredProducts(); track prod.id) {
-            <button 
-              type="button" 
-              class="product-tile-card" 
+            <button
+              type="button"
+              class="product-tile-card"
               [class.out-of-stock]="!prod.inStock"
-              (click)="addToCart(prod)">
-              <div class="tile-emoji-box">{{ prod.emoji }}</div>
+              (click)="onProductTap(prod)">
+              <div class="tile-top-row">
+                <div class="tile-emoji-box">
+                  @if (prod.imageUrl) {
+                    <img [src]="prod.imageUrl" [alt]="prod.name" class="tile-img" loading="lazy" />
+                  } @else {
+                    <span>{{ prod.emoji }}</span>
+                  }
+                </div>
+                <div class="tile-badges">
+                  @if (prod.variants.length > 1) {
+                    <span class="mini-pill purple">{{ prod.variants.length }} sizes</span>
+                  }
+                  @if (prod.gstPercent > 0) {
+                    <span class="mini-pill slate">{{ prod.gstPercent }}% GST</span>
+                  }
+                </div>
+              </div>
+
               <div class="tile-details">
                 <strong class="tile-name">{{ prod.name }}</strong>
-                <span class="tile-category">{{ prod.category }}</span>
-                <span class="tile-price">₹{{ prod.price }}</span>
-              </div>
-              <div class="tile-add-icon" [title]="prod.inStock ? 'Add to ticket' : 'Out of stock'">
-                @if (prod.inStock) {
-                  <svg viewBox="0 0 24 24" class="add-svg" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <line x1="12" y1="5" x2="12" y2="19"/>
-                    <line x1="5" y1="12" x2="19" y2="12"/>
-                  </svg>
-                } @else {
-                  <span class="stock-badge">Out</span>
-                }
+                <div class="tile-price-row">
+                  <span class="tile-price">{{ fmt(prod.pricePaise) }}</span>
+                  @if (prod.mrpPaise && prod.mrpPaise > prod.pricePaise) {
+                    <span class="tile-mrp">{{ fmt(prod.mrpPaise) }}</span>
+                  }
+                </div>
+                <span class="tile-meta">
+                  @if (!prod.inStock) {
+                    <span class="out-txt">Out of stock</span>
+                  } @else if (prod.stockCount > 0 && prod.stockCount <= 5) {
+                    <span class="low-txt">Low: {{ prod.stockCount }} left</span>
+                  } @else {
+                    {{ prod.category }}
+                  }
+                </span>
               </div>
             </button>
           } @empty {
             <div class="no-items-state">
               <span class="empty-icon">🔍</span>
-              @if (searchQuery()) {
-                <p>No products match "{{ searchQuery() }}"</p>
-              } @else {
-                <p>No products available in this category.</p>
-              }
-              @if (activeCategory() !== 'All' || searchQuery()) {
-                <button type="button" class="btn-reset-filters" (click)="activeCategory.set('All'); searchQuery.set('')">
-                  Show All Products
+              <p>{{ searchQuery() ? 'No products match "' + searchQuery() + '"' : 'No products in this category.' }}</p>
+              <div class="empty-actions">
+                @if (activeCategory() !== 'All' || searchQuery()) {
+                  <button type="button" class="btn-reset-filters" (click)="activeCategory.set('All'); searchQuery.set('')">
+                    Show All
+                  </button>
+                }
+                <button type="button" class="btn-quick-empty" (click)="openQuickAdd()">
+                  ⚡ Quick Add Item
                 </button>
-              }
+              </div>
             </div>
           }
         </div>
       }
     </section>
 
-    <!-- RIGHT PANEL: Current Ticket / Cart -->
-    <aside 
-      class="ticket-panel" 
-      [class.mobile-hidden]="activeMobileView() !== 'ticket'">
-      
-      <!-- Customer Selector -->
+    <!-- RIGHT: CART / TICKET -->
+    <aside class="ticket-panel" [class.mobile-hidden]="activeMobileView() !== 'ticket'">
+      <!-- Customer & Optional Table Bar -->
       <div class="customer-toggle-card">
         <div class="customer-type-tabs">
-          <button 
-            type="button" 
-            class="cust-tab-btn" 
-            [class.active]="isGuest()"
-            (click)="isGuest.set(true)">
-            <span>🚶 Walk-in Guest</span>
+          <button type="button" class="cust-tab-btn" [class.active]="isGuest()" (click)="isGuest.set(true)">
+            🚶 Guest
           </button>
-          <button 
-            type="button" 
-            class="cust-tab-btn" 
-            [class.active]="!isGuest()"
-            (click)="isGuest.set(false)">
-            <span>👤 Registered</span>
+          <button type="button" class="cust-tab-btn" [class.active]="!isGuest()" (click)="isGuest.set(false)">
+            👤 Customer / WhatsApp
           </button>
         </div>
 
         @if (!isGuest()) {
           <div class="customer-inputs-row">
-            <input 
-              type="text" 
-              class="cust-input" 
-              placeholder="Customer Name" 
+            <input
+              type="text"
+              class="cust-input"
+              placeholder="Customer Name"
               [ngModel]="custName()"
               (ngModelChange)="custName.set($event)" />
-            <input 
-              type="tel" 
-              class="cust-input" 
-              placeholder="Mobile Number" 
+            <input
+              type="tel"
+              class="cust-input"
+              placeholder="10-digit Mobile"
               [ngModel]="custPhone()"
               (ngModelChange)="custPhone.set($event)" />
           </div>
         }
+
+        @if (settings().mode === 'food') {
+          <div class="table-chips-row">
+            @for (tbl of ['Takeaway', 'Table 1', 'Table 2', 'Table 3', 'Table 4', 'Parcel']; track tbl) {
+              <button
+                type="button"
+                class="tbl-chip"
+                [class.active]="tableLabel() === tbl"
+                (click)="tableLabel.set(tbl)">
+                {{ tbl }}
+              </button>
+            }
+          </div>
+        }
       </div>
 
-      <!-- Ticket Items List -->
+      <!-- Ticket Lines -->
       <div class="ticket-items-container">
         <div class="ticket-header-row">
-          <h2 class="ticket-title">Current Ticket ({{ cartItemsCount() }})</h2>
-          @if (cart().length > 0) {
-            <button type="button" class="btn-clear-cart" (click)="clearCart()">Clear All</button>
-          }
+          <h2 class="ticket-title">Bill ({{ cartItemsCount() }})</h2>
+          <div class="ticket-hdr-actions">
+            @if (cart().length > 0) {
+              <button type="button" class="btn-hold-inline" (click)="holdCurrentBill()">⏸️ Hold</button>
+              <button type="button" class="btn-clear-cart" (click)="clearCart()">Clear</button>
+            }
+          </div>
         </div>
 
         <div class="ticket-lines-list">
-          @for (item of cart(); track item.product.id) {
+          @for (item of cart(); track item.key) {
             <div class="ticket-line-item">
-              <div class="line-lead">
-                <span class="line-emoji">{{ item.product.emoji }}</span>
+              <button type="button" class="line-lead" (click)="openQtyEditor(item)" title="Tap to edit weight, qty or note">
+                <span class="line-emoji">{{ item.emoji }}</span>
                 <div class="line-names">
-                  <strong class="line-name">{{ item.product.name }}</strong>
-                  <span class="line-unit-price">₹{{ item.product.price }} each</span>
+                  <strong class="line-name">
+                    {{ item.name }}
+                    @if (item.variantName) {
+                      <span class="line-var">({{ item.variantName }})</span>
+                    }
+                  </strong>
+                  <span class="line-unit-price">
+                    {{ fmt(item.unitPricePaise) }}
+                    @if (item.gstPercent > 0) { · GST {{ item.gstPercent }}% }
+                    @if (item.note) { · <em class="line-note">{{ item.note }}</em> }
+                  </span>
                 </div>
-              </div>
+              </button>
 
               <div class="line-controls">
                 <div class="stepper-box">
-                  <button type="button" class="step-btn" (click)="decreaseQty(item.product.id)" aria-label="Decrease quantity">−</button>
-                  <span class="step-num">{{ item.quantity }}</span>
-                  <button type="button" class="step-btn" (click)="increaseQty(item.product.id)" aria-label="Increase quantity">+</button>
+                  <button type="button" class="step-btn" (click)="updateQty(item.key, -1)" aria-label="Decrease">−</button>
+                  <button type="button" class="step-num-btn" (click)="openQtyEditor(item)" title="Edit weight / qty">
+                    {{ item.quantity }}
+                  </button>
+                  <button type="button" class="step-btn" (click)="updateQty(item.key, 1)" aria-label="Increase">+</button>
                 </div>
-                <strong class="line-subtotal">₹{{ item.product.price * item.quantity }}</strong>
-                <button type="button" class="btn-delete-line" (click)="removeFromCart(item.product.id)" title="Remove item">
-                  ×
-                </button>
+                <strong class="line-subtotal">{{ fmt(item.unitPricePaise * item.quantity, true) }}</strong>
+                <button type="button" class="btn-delete-line" (click)="removeFromCart(item.key)" aria-label="Remove">×</button>
               </div>
             </div>
           } @empty {
             <div class="empty-ticket-prompt">
               <div class="empty-basket-icon">🛒</div>
-              <p>Ticket is empty.<br>Tap products from catalogue to begin billing.</p>
-              <button 
-                type="button" 
-                class="btn-browse-catalog" 
-                (click)="setActiveMobileView('catalog')">
-                Browse Catalogue
+              <p>Scan a barcode or tap any item to start billing.</p>
+              <button type="button" class="btn-browse-catalog" (click)="openQuickAdd()">
+                ⚡ Quick Add Unlisted Item
               </button>
             </div>
           }
         </div>
       </div>
 
-      <!-- Bill Breakdown & Discounts -->
+      <!-- Totals & Pay CTA -->
       <div class="bill-calculation-card">
-        <!-- Quick Discount Pills -->
+        @if (billCalc().mrpSavingsPaise > 0) {
+          <div class="savings-banner">
+            🎉 Customer saves <strong>{{ fmt(billCalc().mrpSavingsPaise) }}</strong> on MRP!
+          </div>
+        }
+
         <div class="discount-pills-row">
-          <span class="discount-label">Discount:</span>
-          <div class="disc-options">
-            <button 
-              type="button" 
-              class="disc-pill" 
-              [class.active]="discountPercent() === 0"
-              (click)="setDiscount(0)">
-              0%
+          <div class="disc-type-toggle">
+            <button
+              type="button"
+              class="dtype-btn"
+              [class.active]="discountType() === 'percent'"
+              (click)="discountType.set('percent')">
+              %
             </button>
-            <button 
-              type="button" 
-              class="disc-pill" 
-              [class.active]="discountPercent() === 5"
-              (click)="setDiscount(5)">
-              5%
-            </button>
-            <button 
-              type="button" 
-              class="disc-pill" 
-              [class.active]="discountPercent() === 10"
-              (click)="setDiscount(10)">
-              10%
-            </button>
-            <button 
-              type="button" 
-              class="disc-pill" 
-              [class.active]="discountPercent() === 15"
-              (click)="setDiscount(15)">
-              15%
-            </button>
-            <button 
-              type="button" 
-              class="disc-pill" 
-              [class.active]="discountPercent() === 20"
-              (click)="setDiscount(20)">
-              20%
+            <button
+              type="button"
+              class="dtype-btn"
+              [class.active]="discountType() === 'flat'"
+              (click)="discountType.set('flat')">
+              ₹
             </button>
           </div>
+          @if (discountType() === 'percent') {
+            <div class="disc-options">
+              @for (pct of [0, 5, 10, 15, 20]; track pct) {
+                <button
+                  type="button"
+                  class="disc-pill"
+                  [class.active]="discountValue() === pct"
+                  (click)="setDiscountPercent(pct)">
+                  {{ pct }}%
+                </button>
+              }
+            </div>
+          } @else {
+            <input
+              type="number"
+              class="flat-disc-input"
+              min="0"
+              placeholder="Discount ₹"
+              [ngModel]="discountValue()"
+              (ngModelChange)="discountValue.set(+$event || 0)" />
+          }
         </div>
 
         <div class="calc-lines">
           <div class="calc-row">
-            <span>Subtotal ({{ cartItemsCount() }} items)</span>
-            <span>₹{{ subtotal() }}</span>
+            <span>Subtotal</span>
+            <span>{{ fmt(billCalc().subtotalPaise, true) }}</span>
           </div>
-          @if (discountAmount() > 0) {
+          @if (billCalc().discountPaise > 0) {
             <div class="calc-row green">
-              <span>Discount ({{ discountPercent() }}%)</span>
-              <span>-₹{{ discountAmount() }}</span>
+              <span>Discount</span>
+              <span>-{{ fmt(billCalc().discountPaise, true) }}</span>
             </div>
           }
-          <div class="calc-row">
-            <span>GST (5%)</span>
-            <span>₹{{ taxAmount() }}</span>
-          </div>
+          @if (billCalc().taxPaise > 0) {
+            <div class="calc-row">
+              <span>GST {{ settings().taxInclusive ? '(Incl.)' : '(Added)' }}</span>
+              <span>{{ fmt(billCalc().taxPaise, true) }}</span>
+            </div>
+          }
+          @if (billCalc().roundOffPaise !== 0) {
+            <div class="calc-row muted">
+              <span>Round Off</span>
+              <span>{{ billCalc().roundOffPaise > 0 ? '+' : '' }}{{ fmt(billCalc().roundOffPaise, true) }}</span>
+            </div>
+          }
           <div class="calc-row total-highlight">
             <strong>Total Payable</strong>
-            <strong class="total-value">₹{{ grandTotal() }}</strong>
+            <strong class="total-value">{{ fmt(billCalc().grandTotalPaise) }}</strong>
           </div>
         </div>
 
-        <!-- Payment Mode Selector -->
-        <div class="payment-modes-section">
-          <span class="pay-label">Payment Mode:</span>
-          <div class="pay-modes-grid">
-            <button 
-              type="button" 
-              class="pay-mode-btn" 
-              [class.active]="paymentMode() === 'UPI'"
-              (click)="paymentMode.set('UPI')">
-              📱 UPI / QR
-            </button>
-            <button 
-              type="button" 
-              class="pay-mode-btn" 
-              [class.active]="paymentMode() === 'Cash'"
-              (click)="paymentMode.set('Cash')">
-              💵 Cash
-            </button>
-            <button 
-              type="button" 
-              class="pay-mode-btn" 
-              [class.active]="paymentMode() === 'Card'"
-              (click)="paymentMode.set('Card')">
-              💳 Card
-            </button>
-            <button 
-              type="button" 
-              class="pay-mode-btn" 
-              [class.active]="paymentMode() === 'Udhaar'"
-              (click)="paymentMode.set('Udhaar')">
-              🤝 Due / Udhaar
-            </button>
-          </div>
+        <!-- Quick Mode Pay Chips -->
+        <div class="quick-pay-row">
+          <button type="button" class="qpay-chip" [disabled]="cart().length === 0" (click)="openCheckout('UPI')">📱 UPI QR</button>
+          <button type="button" class="qpay-chip" [disabled]="cart().length === 0" (click)="openCheckout('Cash')">💵 Cash</button>
+          <button type="button" class="qpay-chip" [disabled]="cart().length === 0" (click)="openCheckout('Split')">➗ Split</button>
+          <button type="button" class="qpay-chip" [disabled]="cart().length === 0" (click)="openCheckout('Udhaar')">🤝 Udhaar</button>
         </div>
 
-        <!-- Primary CTA Button -->
-        <button 
-          type="button" 
-          class="btn-checkout-ticket" 
+        <button
+          type="button"
+          class="btn-checkout-ticket"
           [disabled]="cart().length === 0 || isSubmitting()"
-          (click)="completeWalkinOrder()">
-          <span class="btn-main-label">{{ isSubmitting() ? 'Generating Bill...' : ('Pay ₹' + grandTotal() + ' & Dispatch Token') }}</span>
+          (click)="openCheckout(paymentMode())">
+          <span class="btn-main-label">Collect {{ fmt(billCalc().grandTotalPaise) }}</span>
           <svg viewBox="0 0 24 24" class="btn-arrow" fill="none" stroke="currentColor" stroke-width="2.5">
             <polyline points="9 18 15 12 9 6"/>
           </svg>
@@ -350,69 +423,435 @@
     </aside>
   </div>
 
-  <!-- Mobile Floating Checkout Bar (When in Catalog View and Cart has items) -->
+  <!-- Mobile Floating Checkout Bar -->
   @if (activeMobileView() === 'catalog' && cartItemsCount() > 0) {
-    <div class="mobile-floating-ticket-bar">
+    <div class="mobile-floating-ticket-bar no-print">
       <div class="floating-ticket-meta">
         <span class="floating-ticket-count">🛒 {{ cartItemsCount() }} items</span>
-        <strong class="floating-ticket-total">₹{{ grandTotal() }}</strong>
+        <strong class="floating-ticket-total">{{ fmt(billCalc().grandTotalPaise) }}</strong>
       </div>
-      <button 
-        type="button" 
-        class="btn-floating-view-ticket" 
-        (click)="setActiveMobileView('ticket')">
-        <span>Review Ticket & Pay</span>
-        <svg viewBox="0 0 24 24" class="floating-arrow" fill="none" stroke="currentColor" stroke-width="2.5">
-          <polyline points="9 18 15 12 9 6"/>
-        </svg>
+      <button type="button" class="btn-floating-view-ticket" (click)="setActiveMobileView('ticket')">
+        Review & Pay →
       </button>
     </div>
   }
 
-  <!-- COMPLETED ORDER RECEIPT MODAL -->
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Variant Picker Modal -->
+  @if (variantPickerProduct(); as prod) {
+    <div class="pos-modal-backdrop no-print" (click)="variantPickerProduct.set(null)">
+      <div class="pos-modal-card compact" (click)="$event.stopPropagation()">
+        <header class="modal-hdr">
+          <h3>Select Pack / Size — {{ prod.name }}</h3>
+          <button type="button" class="modal-close" (click)="variantPickerProduct.set(null)">×</button>
+        </header>
+        <div class="variant-grid">
+          @for (v of prod.variants; track v.id) {
+            <button type="button" class="variant-card" (click)="addVariantToCart(prod, v)">
+              <strong>{{ v.name }}</strong>
+              <span class="v-price">{{ fmt(v.pricePaise) }}</span>
+              @if (v.mrpPaise && v.mrpPaise > v.pricePaise) {
+                <span class="v-mrp">{{ fmt(v.mrpPaise) }}</span>
+              }
+              <span class="v-stock">Stock: {{ v.stockCount }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- 2. Quantity / Loose Weight / ₹-Worth / Note Modal -->
+  @if (qtyEditorLine(); as line) {
+    <div class="pos-modal-backdrop no-print" (click)="qtyEditorLine.set(null)">
+      <div class="pos-modal-card compact" (click)="$event.stopPropagation()">
+        <header class="modal-hdr">
+          <h3>Edit {{ line.name }}</h3>
+          <button type="button" class="modal-close" (click)="qtyEditorLine.set(null)">×</button>
+        </header>
+
+        <div class="modal-body-stack">
+          <label class="field-lbl">Quantity {{ line.unitLabel ? '(' + line.unitLabel + ')' : '' }}</label>
+          <input type="number" step="0.05" min="0.01" class="modal-input lg" [ngModel]="qtyDraft()" (ngModelChange)="qtyDraft.set($event)" />
+
+          <div class="preset-chips-row">
+            @for (w of [0.1, 0.25, 0.5, 1, 2, 5]; track w) {
+              <button type="button" class="preset-chip" (click)="applyWeightPreset(w)">
+                {{ w < 1 ? (w * 1000) + 'g' : w + (line.unitLabel ? ' ' + line.unitLabel : '') }}
+              </button>
+            }
+          </div>
+
+          <div class="worth-calc-row">
+            <input type="number" class="modal-input" placeholder="Or enter ₹ worth (e.g. 50)" [ngModel]="worthRupeesDraft()" (ngModelChange)="worthRupeesDraft.set($event)" />
+            <button type="button" class="btn-secondary-sm" (click)="applyWorthRupees()">Calc Qty</button>
+          </div>
+
+          <label class="field-lbl">Item Note (Optional)</label>
+          <input type="text" class="modal-input" placeholder="e.g. Less spicy, extra bag, cut pieces" [ngModel]="noteDraft()" (ngModelChange)="noteDraft.set($event)" />
+        </div>
+
+        <footer class="modal-ftr">
+          <button type="button" class="btn-ghost" (click)="qtyEditorLine.set(null)">Cancel</button>
+          <button type="button" class="btn-primary-pos" (click)="saveQtyEditor()">Save Item</button>
+        </footer>
+      </div>
+    </div>
+  }
+
+  <!-- 3. Smart Quick Add Modal -->
+  @if (quickAddOpen()) {
+    <div class="pos-modal-backdrop no-print" (click)="quickAddOpen.set(false)">
+      <div class="pos-modal-card compact" (click)="$event.stopPropagation()">
+        <header class="modal-hdr">
+          <h3>⚡ Quick Add Unlisted Item</h3>
+          <button type="button" class="modal-close" (click)="quickAddOpen.set(false)">×</button>
+        </header>
+        <div class="modal-body-stack">
+          <label class="field-lbl">Item Name (Optional)</label>
+          <input type="text" class="modal-input" placeholder="e.g. Loose Sugar, Carry Bag" [ngModel]="quickAddName()" (ngModelChange)="quickAddName.set($event)" />
+          <label class="field-lbl">Price (₹) *</label>
+          <input type="number" class="modal-input lg" placeholder="0" [ngModel]="quickAddPrice()" (ngModelChange)="quickAddPrice.set($event)" (keydown.enter)="addQuickItem()" autofocus />
+          <label class="field-lbl">GST Slab</label>
+          <div class="preset-chips-row">
+            @for (slab of [0, 5, 12, 18, 28]; track slab) {
+              <button type="button" class="preset-chip" [class.active]="quickAddGst() === slab" (click)="quickAddGst.set(slab)">
+                {{ slab }}%
+              </button>
+            }
+          </div>
+        </div>
+        <footer class="modal-ftr">
+          <button type="button" class="btn-ghost" (click)="quickAddOpen.set(false)">Cancel</button>
+          <button type="button" class="btn-primary-pos" (click)="addQuickItem()">Add to Bill</button>
+        </footer>
+      </div>
+    </div>
+  }
+
+  <!-- 4. Barcode Scanner Modal -->
+  @if (scannerOpen()) {
+    <div class="pos-modal-backdrop no-print" (click)="closeScanner()">
+      <div class="pos-modal-card compact" (click)="$event.stopPropagation()">
+        <header class="modal-hdr">
+          <h3>📷 Scan Barcode / SKU</h3>
+          <button type="button" class="modal-close" (click)="closeScanner()">×</button>
+        </header>
+        <div class="modal-body-stack">
+          @if (cameraSupported()) {
+            <video #scannerVideo class="scanner-video" autoplay playsinline muted></video>
+          }
+          @if (scannerStatus()) {
+            <p class="scanner-status">{{ scannerStatus() }}</p>
+          }
+          <div class="worth-calc-row">
+            <input type="text" class="modal-input" placeholder="Type or scan barcode / SKU..." [ngModel]="scannerManualCode()" (ngModelChange)="scannerManualCode.set($event)" (keydown.enter)="submitManualBarcode()" />
+            <button type="button" class="btn-primary-pos sm" (click)="submitManualBarcode()">Add</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- 5. Held Bills Drawer Modal -->
+  @if (heldDrawerOpen()) {
+    <div class="pos-modal-backdrop no-print" (click)="heldDrawerOpen.set(false)">
+      <div class="pos-modal-card compact" (click)="$event.stopPropagation()">
+        <header class="modal-hdr">
+          <h3>⏸️ Held Bills ({{ heldBills().length }})</h3>
+          <button type="button" class="modal-close" (click)="heldDrawerOpen.set(false)">×</button>
+        </header>
+        <div class="held-list">
+          @for (bill of heldBills(); track bill.id) {
+            <div class="held-item-card">
+              <div>
+                <strong>{{ bill.label }}</strong>
+                <div class="held-meta">{{ bill.items.length }} items • {{ bill.createdAt }} • <strong>{{ fmt(bill.totalPaise) }}</strong></div>
+              </div>
+              <div class="held-btns">
+                <button type="button" class="btn-primary-pos sm" (click)="recallHeldBill(bill)">Recall</button>
+                <button type="button" class="btn-delete-line" (click)="deleteHeldBill(bill.id)">×</button>
+              </div>
+            </div>
+          } @empty {
+            <p class="empty-muted">No held bills right now. Press F4 or tap "Hold" to park a cart.</p>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- 6. POS Settings Modal -->
+  @if (settingsOpen()) {
+    <div class="pos-modal-backdrop no-print" (click)="settingsOpen.set(false)">
+      <div class="pos-modal-card compact" (click)="$event.stopPropagation()">
+        <header class="modal-hdr">
+          <h3>⚙️ POS Settings</h3>
+          <button type="button" class="modal-close" (click)="settingsOpen.set(false)">×</button>
+        </header>
+        <div class="modal-body-stack">
+          <label class="field-lbl">Merchant UPI ID (for Dynamic QR)</label>
+          <input type="text" class="modal-input" placeholder="e.g. myshop@upi" [ngModel]="settings().merchantUpiId" (ngModelChange)="updateSetting('merchantUpiId', $event)" />
+
+          <label class="field-lbl">Shop GSTIN (Optional, shown on receipt)</label>
+          <input type="text" class="modal-input" placeholder="e.g. 27AABCU9603R1ZM" [ngModel]="settings().merchantGstin" (ngModelChange)="updateSetting('merchantGstin', $event)" />
+
+          <label class="field-lbl">GST Calculation Mode</label>
+          <div class="preset-chips-row">
+            <button type="button" class="preset-chip" [class.active]="settings().taxInclusive" (click)="updateSetting('taxInclusive', true)">Tax Inclusive (Kirana/MRP)</button>
+            <button type="button" class="preset-chip" [class.active]="!settings().taxInclusive" (click)="updateSetting('taxInclusive', false)">Tax Exclusive (Cafe)</button>
+          </div>
+
+          <label class="field-lbl">Thermal Printer Paper Width</label>
+          <div class="preset-chips-row">
+            <button type="button" class="preset-chip" [class.active]="settings().printerWidth === '58mm'" (click)="updateSetting('printerWidth', '58mm')">58mm (2-inch)</button>
+            <button type="button" class="preset-chip" [class.active]="settings().printerWidth === '80mm'" (click)="updateSetting('printerWidth', '80mm')">80mm (3-inch)</button>
+          </div>
+
+          <label class="toggle-row">
+            <input type="checkbox" [ngModel]="settings().soundEnabled" (ngModelChange)="updateSetting('soundEnabled', $event)" />
+            <span>Barcode beep & checkout chime</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" [ngModel]="settings().autoPrint" (ngModelChange)="updateSetting('autoPrint', $event)" />
+            <span>Auto-open print dialog after billing</span>
+          </label>
+        </div>
+        <footer class="modal-ftr">
+          <button type="button" class="btn-primary-pos" (click)="settingsOpen.set(false)">Done</button>
+        </footer>
+      </div>
+    </div>
+  }
+
+  <!-- 7. Advanced Checkout Modal (Dynamic UPI QR + Cash Change + Split Pay) -->
+  @if (checkoutOpen()) {
+    <div class="pos-modal-backdrop no-print" (click)="checkoutOpen.set(false)">
+      <div class="pos-modal-card checkout-card" (click)="$event.stopPropagation()">
+        <header class="modal-hdr">
+          <div>
+            <h3>Collect Payment</h3>
+            <span class="chk-total-pill">{{ fmt(billCalc().grandTotalPaise) }}</span>
+          </div>
+          <button type="button" class="modal-close" (click)="checkoutOpen.set(false)">×</button>
+        </header>
+
+        <div class="checkout-mode-tabs">
+          @for (m of ['UPI', 'Cash', 'Card', 'Udhaar', 'Split']; track m) {
+            <button
+              type="button"
+              class="chk-tab"
+              [class.active]="paymentMode() === m"
+              (click)="selectPaymentMode($any(m))">
+              @if (m === 'UPI') { 📱 UPI QR }
+              @else if (m === 'Cash') { 💵 Cash }
+              @else if (m === 'Card') { 💳 Card }
+              @else if (m === 'Udhaar') { 🤝 Udhaar }
+              @else { ➗ Split }
+            </button>
+          }
+        </div>
+
+        <div class="checkout-panel-body">
+          @if (paymentMode() === 'UPI') {
+            <div class="upi-qr-box">
+              @if (settings().merchantUpiId) {
+                <img [src]="upiQrImageUrl()" alt="UPI Payment QR" class="upi-qr-img" />
+                <div class="upi-meta">
+                  <strong>Scan to pay {{ fmt(billCalc().grandTotalPaise) }}</strong>
+                  <span>{{ settings().merchantUpiId }}</span>
+                </div>
+              } @else {
+                <p class="upi-setup-hint">Enter your shop UPI ID once to show dynamic exact-amount QR codes:</p>
+                <input
+                  type="text"
+                  class="modal-input"
+                  placeholder="yourshop@upi"
+                  [ngModel]="settings().merchantUpiId"
+                  (ngModelChange)="updateSetting('merchantUpiId', $event)" />
+              }
+            </div>
+          }
+
+          @if (paymentMode() === 'Cash') {
+            <div class="cash-calc-box">
+              <label class="field-lbl">Cash Received (₹)</label>
+              <input
+                type="number"
+                class="modal-input lg"
+                [ngModel]="cashReceivedRupees()"
+                (ngModelChange)="cashReceivedRupees.set($event === '' ? null : +$event)" />
+              <div class="preset-chips-row">
+                <button type="button" class="preset-chip" (click)="setCashChip('exact')">Exact</button>
+                <button type="button" class="preset-chip" (click)="setCashChip(100)">₹100</button>
+                <button type="button" class="preset-chip" (click)="setCashChip(200)">₹200</button>
+                <button type="button" class="preset-chip" (click)="setCashChip(500)">₹500</button>
+                <button type="button" class="preset-chip" (click)="setCashChip(2000)">₹2000</button>
+              </div>
+              @if (cashReceivedRupees() !== null) {
+                <div class="change-banner" [class.negative]="cashChangePaise() < 0">
+                  <span>{{ cashChangePaise() >= 0 ? 'Change to Return:' : 'Balance Due:' }}</span>
+                  <strong>{{ fmt(cashChangePaise() >= 0 ? cashChangePaise() : -cashChangePaise(), true) }}</strong>
+                </div>
+              }
+            </div>
+          }
+
+          @if (paymentMode() === 'Split') {
+            <div class="split-box">
+              @for (leg of splitLegs(); track $index) {
+                <div class="split-row">
+                  <select class="modal-input sm-select" [ngModel]="leg.mode" (ngModelChange)="updateSplitLegMode($index, $event)">
+                    <option value="Cash">Cash</option>
+                    <option value="UPI">UPI</option>
+                    <option value="Card">Card</option>
+                    <option value="Udhaar">Udhaar</option>
+                  </select>
+                  <input
+                    type="number"
+                    class="modal-input"
+                    [ngModel]="leg.amountPaise / 100"
+                    (ngModelChange)="updateSplitLegAmount($index, $event)" />
+                  <button type="button" class="btn-secondary-sm" (click)="fillRemainingSplit($index)">Fill</button>
+                </div>
+              }
+              <div class="split-status" [class.balanced]="splitRemainingPaise() === 0">
+                @if (splitRemainingPaise() === 0) {
+                  ✅ Balanced! Ready to complete.
+                } @else if (splitRemainingPaise() > 0) {
+                  Remaining: <strong>{{ fmt(splitRemainingPaise(), true) }}</strong>
+                } @else {
+                  Overpaid by: <strong>{{ fmt(-splitRemainingPaise(), true) }}</strong>
+                }
+              </div>
+            </div>
+          }
+
+          @if (paymentMode() === 'Card') {
+            <p class="mode-info-txt">Swipe/tap card on your POS machine for <strong>{{ fmt(billCalc().grandTotalPaise) }}</strong>, then confirm below.</p>
+          }
+
+          @if (paymentMode() === 'Udhaar') {
+            <p class="mode-info-txt">
+              This bill of <strong>{{ fmt(billCalc().grandTotalPaise) }}</strong> will be marked <strong>PENDING (Udhaar)</strong>.
+              @if (isGuest()) {
+                <br><span class="warn-txt">Tip: Add Customer Name & Mobile on the bill for WhatsApp reminders.</span>
+              }
+            </p>
+          }
+        </div>
+
+        <footer class="modal-ftr">
+          <button type="button" class="btn-ghost" (click)="checkoutOpen.set(false)">Back</button>
+          <button
+            type="button"
+            class="btn-primary-pos lg-cta"
+            [disabled]="isSubmitting() || (paymentMode() === 'Split' && splitRemainingPaise() !== 0)"
+            (click)="completeWalkinOrder()">
+            {{ isSubmitting() ? 'Billing...' : 'Complete & Print Receipt (F10)' }}
+          </button>
+        </footer>
+      </div>
+    </div>
+  }
+
+  <!-- 8. THERMAL RECEIPT MODAL (58mm / 80mm Print-Ready + WhatsApp Share) -->
   @if (receiptModal(); as rec) {
     <div class="receipt-backdrop" (click)="closeReceipt()">
       <div class="receipt-dialog" (click)="$event.stopPropagation()">
-        <header class="receipt-header">
-          <div class="token-circle-badge">{{ rec.token }}</div>
-          <h2 class="receipt-title">Order Placed Successfully!</h2>
-          <span class="receipt-order-id">{{ rec.orderId }} • {{ rec.timestamp }}</span>
-        </header>
+        <div class="receipt-paper" [class.w58]="settings().printerWidth === '58mm'" [class.w80]="settings().printerWidth === '80mm'">
+          <header class="receipt-header">
+            <div class="token-circle-badge">{{ rec.token }}</div>
+            <h2 class="receipt-shop">{{ rec.shopName }}</h2>
+            @if (rec.shopGstin) {
+              <div class="rec-sub">GSTIN: {{ rec.shopGstin }}</div>
+            }
+            <div class="rec-sub">{{ rec.orderId }} • {{ rec.dateLabel }} {{ rec.timestamp }}</div>
+            @if (rec.offlinePending) {
+              <div class="offline-tag no-print">Saved Offline — Auto-Sync Queued</div>
+            }
+          </header>
 
-        <div class="receipt-body">
           <div class="receipt-customer-meta">
             <span>Customer: <strong>{{ rec.customerName }}</strong></span>
-            <span>Paid via: <strong>{{ rec.paymentMode }}</strong></span>
+            @if (rec.tableLabel) { <span>Mode: <strong>{{ rec.tableLabel }}</strong></span> }
           </div>
 
           <div class="receipt-items-summary">
-            @for (line of rec.items; track line.product.id) {
+            @for (line of rec.items; track line.key) {
               <div class="receipt-item-row">
-                <span>{{ line.quantity }}x {{ line.product.name }}</span>
-                <strong>₹{{ line.product.price * line.quantity }}</strong>
+                <span>
+                  {{ line.quantity }}{{ line.unitLabel ? ' ' + line.unitLabel : '' }}x {{ line.name }}
+                  @if (line.variantName) { ({{ line.variantName }}) }
+                </span>
+                <strong>{{ fmt(line.unitPricePaise * line.quantity, true) }}</strong>
               </div>
             }
           </div>
 
           <div class="receipt-totals-box">
-            <div class="rec-line"><span>Subtotal:</span><span>₹{{ rec.subtotal }}</span></div>
-            @if (rec.discount > 0) {
-              <div class="rec-line"><span>Discount:</span><span>-₹{{ rec.discount }}</span></div>
+            <div class="rec-line"><span>Subtotal:</span><span>{{ fmt(rec.calc.subtotalPaise, true) }}</span></div>
+            @if (rec.calc.discountPaise > 0) {
+              <div class="rec-line"><span>Discount:</span><span>-{{ fmt(rec.calc.discountPaise, true) }}</span></div>
             }
-            <div class="rec-line"><span>GST:</span><span>₹{{ rec.tax }}</span></div>
-            <div class="rec-line total"><strong>Total Paid:</strong><strong>₹{{ rec.grandTotal }}</strong></div>
+            @if (rec.calc.taxPaise > 0) {
+              @for (slab of rec.calc.gstSlabs; track slab.gstPercent) {
+                @if (slab.gstPercent > 0) {
+                  <div class="rec-line muted">
+                    <span>CGST {{ slab.gstPercent / 2 }}% + SGST {{ slab.gstPercent / 2 }}%:</span>
+                    <span>{{ fmt(slab.totalTaxPaise, true) }}</span>
+                  </div>
+                }
+              }
+            }
+            <div class="rec-line total"><strong>Total:</strong><strong>{{ fmt(rec.calc.grandTotalPaise) }}</strong></div>
+            @if (rec.calc.mrpSavingsPaise > 0) {
+              <div class="rec-savings">You Saved {{ fmt(rec.calc.mrpSavingsPaise) }} on MRP!</div>
+            }
+            <div class="rec-line">
+              <span>Paid via:</span>
+              <span>
+                @if (rec.paymentBreakdown.length > 1) {
+                  @for (p of rec.paymentBreakdown; track p.mode) {
+                    {{ p.mode }} {{ fmt(p.amountPaise) }}
+                  }
+                } @else {
+                  {{ rec.paymentMode }}
+                }
+              </span>
+            </div>
+            @if (rec.changeReturnedPaise && rec.changeReturnedPaise > 0) {
+              <div class="rec-line"><span>Change Returned:</span><span>{{ fmt(rec.changeReturnedPaise, true) }}</span></div>
+            }
           </div>
+          <p class="rec-thanks">Thank you for shopping with us!</p>
         </div>
 
-        <footer class="receipt-footer">
+        <footer class="receipt-footer no-print">
+          <button type="button" class="btn-wa-receipt" (click)="shareWhatsApp(rec)">
+            💬 WhatsApp
+          </button>
           <button type="button" class="btn-print-receipt" (click)="printReceipt()">
-            🖨️ Print Receipt
+            🖨️ Print
           </button>
           <button type="button" class="btn-new-order" (click)="closeReceipt()">
-            Start New Order
+            New Bill
           </button>
         </footer>
       </div>
     </div>
+  }
+
+  <!-- 9. PHASE 4 OPS MODAL: Khata / Udhaar, Returns & Shift Z-Report -->
+  @if (opsModalOpen()) {
+    <merchant-pos-ops-modal
+      [tenantId]="activeTenantId"
+      [shopName]="shopName"
+      [initialTab]="opsInitialTab()"
+      (close)="opsModalOpen.set(false)"
+      (reprint)="onReprintFromOps($event)"
+      (toast)="onOpsToast($event)">
+    </merchant-pos-ops-modal>
   }
 </div>

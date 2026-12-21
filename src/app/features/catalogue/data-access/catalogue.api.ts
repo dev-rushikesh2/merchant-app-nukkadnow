@@ -31,11 +31,15 @@ export class CatalogueApi {
           isMadeToOrder: p.variants?.[0]?.isPreorder ?? false,
           leadTimeMinutes: p.variants?.[0]?.leadTimeMinutes,
           imageUrl: p.imageUrl || '',
+          gstPercent: typeof p.gstPercent === 'number' ? p.gstPercent : undefined,
           variants: (p.variants || []).map((v: any) => ({
             id: v.id,
             name: v.name,
             pricePaise: v.pricePaise,
+            compareAtPricePaise: v.compareAtPricePaise,
             stockCount: v.availableStock ?? 0,
+            sku: v.sku || undefined,
+            barcode: v.barcode || undefined,
           })),
         }));
       }),

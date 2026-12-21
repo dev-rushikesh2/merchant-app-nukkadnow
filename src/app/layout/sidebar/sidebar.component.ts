@@ -165,15 +165,40 @@ import { LanguageService } from '../../core/i18n/language.service';
     .sidebar {
       height: 100vh;
       width: var(--sidebar-width, 260px);
-      background: var(--nn-purple-950, #1E1B4B);
-      color: #E2E8F0;
+      background: #F8F7FF;
+      color: #334155;
       display: flex;
       flex-direction: column;
       position: sticky;
       top: 0;
       overflow-y: auto;
       flex-shrink: 0;
-      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      border-right: 1px solid #E8E5F8;
+      scrollbar-width: thin;
+      scrollbar-color: #DDD6FE transparent;
+
+      &::-webkit-scrollbar {
+        width: 4px;
+      }
+
+      &::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      &::-webkit-scrollbar-thumb {
+        background: #DDD6FE;
+        border-radius: 9999px;
+      }
+
+      &::-webkit-scrollbar-thumb:hover {
+        background: #C4B5FD;
+      }
+
+      &::-webkit-scrollbar-button {
+        display: none;
+        width: 0;
+        height: 0;
+      }
     }
 
     .brand {
@@ -181,10 +206,10 @@ import { LanguageService } from '../../core/i18n/language.service';
       display: flex;
       align-items: center;
       gap: 10px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom: 1px solid #E8E5F8;
       position: sticky;
       top: 0;
-      background: var(--nn-purple-950, #1E1B4B);
+      background: #F8F7FF;
       z-index: 10;
     }
 
@@ -202,13 +227,13 @@ import { LanguageService } from '../../core/i18n/language.service';
       .brand-name {
         font-size: 1.05rem;
         font-weight: 800;
-        color: #FFFFFF;
+        color: #1E1B4B;
         letter-spacing: -0.01em;
       }
 
       .badge {
-        background: var(--nn-purple-600, #6D28D9);
-        color: #FFFFFF;
+        background: #EDE9FE;
+        color: #6D28D9;
         font-size: 0.65rem;
         font-weight: 700;
         padding: 2px 7px;
@@ -219,8 +244,8 @@ import { LanguageService } from '../../core/i18n/language.service';
     .staff-mode-banner {
       margin: 10px 10px 0;
       padding: 8px 12px;
-      background: rgba(16, 185, 129, 0.14);
-      border: 1px solid rgba(16, 185, 129, 0.35);
+      background: #ECFDF5;
+      border: 1px solid #A7F3D0;
       border-radius: 10px;
       display: flex;
       align-items: center;
@@ -242,21 +267,21 @@ import { LanguageService } from '../../core/i18n/language.service';
 
       strong {
         font-size: 0.78rem;
-        color: #FFFFFF;
+        color: #065F46;
       }
 
       span {
         font-size: 0.68rem;
-        color: #A7F3D0;
+        color: #059669;
         font-weight: 600;
       }
     }
 
     .close-drawer-btn {
       display: none;
-      background: rgba(255, 255, 255, 0.1);
+      background: #EFEAFE;
       border: none;
-      color: #FFFFFF;
+      color: #4C1D95;
       font-size: 0.9rem;
       width: 30px;
       height: 30px;
@@ -274,22 +299,27 @@ import { LanguageService } from '../../core/i18n/language.service';
       margin: 10px 10px 0;
       padding: 8px 12px;
       border-radius: 10px;
-      background: rgba(139, 92, 246, 0.14);
-      border: 1px solid rgba(167, 139, 250, 0.3);
+      background: #EDE9FE;
+      border: 1px solid #DDD6FE;
       display: flex;
       align-items: center;
       gap: 8px;
       cursor: pointer;
-      color: #F8FAFC;
+      color: #4C1D95;
       font-size: 0.78rem;
-      font-weight: 600;
+      font-weight: 700;
       width: calc(100% - 20px);
+      transition: background 0.15s ease;
+
+      &:hover {
+        background: #E4DDFD;
+      }
 
       .pin-dot {
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background: #A78BFA;
+        background: #6D28D9;
         flex-shrink: 0;
 
         &.staff {
@@ -306,12 +336,13 @@ import { LanguageService } from '../../core/i18n/language.service';
       }
 
       .pin-badge {
-        background: rgba(255, 255, 255, 0.14);
+        background: #FFFFFF;
         padding: 2px 7px;
         border-radius: 999px;
         font-size: 0.65rem;
         font-weight: 700;
-        color: #EDE9FE;
+        color: #6D28D9;
+        border: 1px solid #DDD6FE;
       }
     }
 
@@ -325,19 +356,20 @@ import { LanguageService } from '../../core/i18n/language.service';
     .nav-section {
       font-size: 0.675rem;
       text-transform: uppercase;
-      color: #94A3B8;
+      color: #7C7A93;
       font-weight: 700;
       padding: 14px 10px 4px;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.06em;
     }
 
     .nav-link {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 10px 12px;
+      padding: 9px 12px;
       border-radius: 0.5rem;
-      color: #CBD5E1;
+      border-left: 3px solid transparent;
+      color: #334155;
       text-decoration: none;
       font-size: 0.85rem;
       font-weight: 500;
@@ -348,15 +380,15 @@ import { LanguageService } from '../../core/i18n/language.service';
       }
 
       &:hover {
-        background: rgba(255, 255, 255, 0.06);
-        color: #FFFFFF;
+        background: #F1EEFE;
+        color: #1E1B4B;
       }
 
       &.active {
-        background: var(--nn-purple-600, #6D28D9);
-        color: #FFFFFF;
+        background: #EDE9FE;
+        border-left-color: #6D28D9;
+        color: #6D28D9;
         font-weight: 700;
-        box-shadow: 0 4px 12px rgba(109, 40, 217, 0.3);
       }
     }
 
@@ -367,14 +399,14 @@ import { LanguageService } from '../../core/i18n/language.service';
       margin: 8px 10px 4px;
       padding: 4px;
       border-radius: 10px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: #EFEAFE;
+      border: 1px solid #E2DCF9;
     }
 
     .sidebar-lang-btn {
       border: none;
       background: transparent;
-      color: #CBD5E1;
+      color: #475569;
       font-size: 11px;
       font-weight: 700;
       padding: 6px 4px;
@@ -383,9 +415,14 @@ import { LanguageService } from '../../core/i18n/language.service';
       cursor: pointer;
       transition: all 0.15s ease;
 
+      &:hover {
+        color: #1E1B4B;
+      }
+
       &.active {
-        background: #7C3AED;
+        background: #6D28D9;
         color: #FFFFFF;
+        box-shadow: 0 2px 6px rgba(109, 40, 217, 0.25);
       }
     }
   `],

@@ -2,7 +2,10 @@ export interface ProductVariant {
   id: string;
   name: string; // e.g. "500g", "1kg", "Small"
   pricePaise: number;
+  compareAtPricePaise?: number;
   stockCount: number;
+  sku?: string;
+  barcode?: string;
 }
 
 export interface ProductItem {
@@ -20,6 +23,7 @@ export interface ProductItem {
   leadTimeMinutes?: number;
   dailyOrderLimit?: number;
   imageUrl?: string;
+  gstPercent?: number;
   variants: ProductVariant[];
 }
 

@@ -1,4 +1,15 @@
-﻿import { Component, signal, computed, ChangeDetectionStrategy, inject, OnInit, OnDestroy } from '@angular/core';
+﻿import {
+  Component,
+  signal,
+  computed,
+  ChangeDetectionStrategy,
+  inject,
+  OnInit,
+  OnDestroy,
+  ViewChild,
+  ElementRef,
+  HostListener,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -6,97 +17,275 @@ import { Subscription } from 'rxjs';
 import { CatalogueApi } from '../../catalogue/data-access/catalogue.api';
 import { OrderInboxApi } from '../../order-inbox/data-access/order-inbox.api';
 import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
-
-export interface PosProduct {
-  id: string;
-  name: string;
-  emoji: string;
-  category: string;
-  price: number;
-  inStock: boolean;
-}
-
-export interface CartLine {
-  product: PosProduct;
-  quantity: number;
-}
-
-export interface CompletedWalkinReceipt {
-  token: string;
-  orderId: string;
-  customerName: string;
-  customerPhone?: string;
-  items: CartLine[];
-  subtotal: number;
-  discount: number;
-  tax: number;
-  grandTotal: number;
-  paymentMode: string;
-  timestamp: string;
-}
+import {
+  CartLine,
+  CompletedWalkinReceipt,
+  DiscountType,
+  HeldBill,
+  OfflineOrderEntry,
+  PaymentLeg,
+  PaymentMode,
+  PosMode,
+  PosProduct,
+  PosSettings,
+  PosVariant,
+  PrinterWidth,
+} from '../models/pos.models';
+import { PosAudioService } from '../services/pos-audio.service';
+import { PosStorageService } from '../services/pos-storage.service';
+import {
+  buildQrImageUrl,
+  buildUpiPaymentUri,
+  buildWhatsAppBillUrl,
+  calculatePosBill,
+  formatRupees,
+} from '../utils/pos-receipt.utils';
+import { PosOpsModalComponent, PosOpsTab } from '../components/pos-ops-modal.component';
 
 @Component({
   selector: 'merchant-walkin-orders-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PosOpsModalComponent],
   templateUrl: './walkin-orders-list.page.html',
   styleUrls: ['./walkin-orders-list.page.scss'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
-  private catalogueApi = inject(CatalogueApi);
-  private orderApi = inject(OrderInboxApi);
+  private readonly catalogueApi = inject(CatalogueApi);
+  private readonly orderApi = inject(OrderInboxApi);
+  private readonly audio = inject(PosAudioService);
+  private readonly storage = inject(PosStorageService);
   readonly authStore = inject(MerchantAuthStore);
   private sub = new Subscription();
 
-  // Mobile View Switcher: 'catalog' or 'ticket'
+  @ViewChild('searchInput') searchInputRef?: ElementRef<HTMLInputElement>;
+  @ViewChild('scannerVideo') scannerVideoRef?: ElementRef<HTMLVideoElement>;
+
+  private cameraStream: MediaStream | null = null;
+  private scanLoopTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly onlineHandler = () => {
+    void this.syncOfflineQueue();
+  };
+
+  // Expose utility helper to template
+  readonly fmt = formatRupees;
+
+  // Mobile View Switcher
   readonly activeMobileView = signal<'catalog' | 'ticket'>('catalog');
+
+  // Settings (persisted per merchant tenant)
+  readonly settings = signal<PosSettings>({
+    mode: 'retail',
+    taxInclusive: true,
+    defaultGstPercent: 0,
+    merchantUpiId: '',
+    merchantGstin: '',
+    printerWidth: '58mm',
+    autoPrint: false,
+    soundEnabled: true,
+  });
 
   // Search & Category
   readonly searchQuery = signal<string>('');
   readonly activeCategory = signal<string>('All');
 
-  // Customer selection
+  // Customer & Table
   readonly isGuest = signal<boolean>(true);
   readonly custName = signal<string>('');
   readonly custPhone = signal<string>('');
+  readonly tableLabel = signal<string>('Takeaway');
 
-  // Payment Mode
-  readonly paymentMode = signal<'Cash' | 'UPI' | 'Card' | 'Udhaar'>('UPI');
+  // Discount
+  readonly discountType = signal<DiscountType>('percent');
+  readonly discountValue = signal<number>(0);
 
-  // Discount %
-  readonly discountPercent = signal<number>(0);
+  // Payment
+  readonly paymentMode = signal<PaymentMode>('UPI');
+  readonly cashReceivedRupees = signal<number | null>(null);
+  readonly splitLegs = signal<PaymentLeg[]>([
+    { mode: 'Cash', amountPaise: 0 },
+    { mode: 'UPI', amountPaise: 0 },
+  ]);
 
-  // Products Catalog (loaded from live backend catalogue API with tenant fallback)
+  // Catalog & Cart
   readonly products = signal<PosProduct[]>([]);
+  readonly salesCounts = signal<Record<string, number>>({});
   readonly isLoading = signal<boolean>(false);
-
-  // Cart Lines
   readonly cart = signal<CartLine[]>([]);
 
-  // Modal receipt
-  readonly receiptModal = signal<CompletedWalkinReceipt | null>(null);
-  readonly isSubmitting = signal<boolean>(false);
+  // Held Bills & Offline Queue
+  readonly heldBills = signal<HeldBill[]>([]);
+  readonly offlineQueue = signal<OfflineOrderEntry[]>([]);
+  readonly isSyncingOffline = signal<boolean>(false);
 
-  // Toast
+  // Modals
+  readonly variantPickerProduct = signal<PosProduct | null>(null);
+  readonly qtyEditorLine = signal<CartLine | null>(null);
+  readonly qtyDraft = signal<string>('1');
+  readonly worthRupeesDraft = signal<string>('');
+  readonly noteDraft = signal<string>('');
+
+  readonly quickAddOpen = signal<boolean>(false);
+  readonly quickAddName = signal<string>('');
+  readonly quickAddPrice = signal<string>('');
+  readonly quickAddGst = signal<number>(0);
+
+  readonly heldDrawerOpen = signal<boolean>(false);
+  readonly settingsOpen = signal<boolean>(false);
+  readonly checkoutOpen = signal<boolean>(false);
+  readonly scannerOpen = signal<boolean>(false);
+  readonly scannerManualCode = signal<string>('');
+  readonly scannerStatus = signal<string>('');
+  readonly cameraSupported = signal<boolean>(false);
+
+  readonly receiptModal = signal<CompletedWalkinReceipt | null>(null);
+  readonly opsModalOpen = signal<boolean>(false);
+  readonly opsInitialTab = signal<PosOpsTab>('khata');
+  readonly isSubmitting = signal<boolean>(false);
   readonly posToast = signal<string | null>(null);
 
+  get activeTenantId(): string {
+    return this.tenantId;
+  }
+
+  openOps(tab: PosOpsTab): void {
+    this.opsInitialTab.set(tab);
+    this.opsModalOpen.set(true);
+  }
+
+  onReprintFromOps(receipt: CompletedWalkinReceipt): void {
+    this.opsModalOpen.set(false);
+    this.receiptModal.set(receipt);
+  }
+
+  onOpsToast(msg: string): void {
+    this.showToast(msg);
+  }
+
+  private get tenantId(): string {
+    return this.authStore.activeMerchant()?.tenantId || 'default';
+  }
+
+  get shopName(): string {
+    return this.authStore.activeMerchant()?.merchantName || 'NukkadNow Store';
+  }
+
   ngOnInit(): void {
+    this.loadTenantState();
     this.loadCatalogProducts();
+
     this.sub.add(
       this.authStore.tenantSwitched$.subscribe(() => {
         this.cart.set([]);
         this.activeCategory.set('All');
         this.searchQuery.set('');
+        this.loadTenantState();
         this.loadCatalogProducts();
       })
     );
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', this.onlineHandler);
+      this.cameraSupported.set(
+        typeof navigator !== 'undefined' &&
+          !!navigator.mediaDevices?.getUserMedia &&
+          typeof (window as any).BarcodeDetector === 'function'
+      );
+    }
+
+    setTimeout(() => this.focusSearch(), 200);
   }
 
   ngOnDestroy(): void {
     this.sub.unsubscribe();
+    this.stopCameraScanner();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', this.onlineHandler);
+    }
   }
 
+  private loadTenantState(): void {
+    const tid = this.tenantId;
+    this.settings.set(this.storage.getSettings(tid));
+    this.heldBills.set(this.storage.getHeldBills(tid));
+    this.offlineQueue.set(this.storage.getOfflineQueue(tid));
+    this.salesCounts.set(this.storage.getSalesCounts(tid));
+  }
+
+  updateSetting<K extends keyof PosSettings>(key: K, value: PosSettings[K]): void {
+    this.settings.update((s) => {
+      const next = { ...s, [key]: value };
+      this.storage.saveSettings(this.tenantId, next);
+      return next;
+    });
+  }
+
+  setPosMode(mode: PosMode): void {
+    this.updateSetting('mode', mode);
+    this.showToast(mode === 'retail' ? 'Switched to Retail / Kirana mode' : 'Switched to Food / Cafe KOT mode');
+  }
+
+  focusSearch(): void {
+    try {
+      this.searchInputRef?.nativeElement?.focus();
+    } catch {}
+  }
+
+  // --- Keyboard Shortcuts for High-Speed Counter Billing ---
+  @HostListener('window:keydown', ['$event'])
+  onKeyDown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      if (this.scannerOpen()) {
+        this.closeScanner();
+      } else if (this.checkoutOpen()) {
+        this.checkoutOpen.set(false);
+      } else if (this.variantPickerProduct()) {
+        this.variantPickerProduct.set(null);
+      } else if (this.qtyEditorLine()) {
+        this.qtyEditorLine.set(null);
+      } else if (this.quickAddOpen()) {
+        this.quickAddOpen.set(false);
+      } else if (this.heldDrawerOpen()) {
+        this.heldDrawerOpen.set(false);
+      } else if (this.settingsOpen()) {
+        this.settingsOpen.set(false);
+      } else if (this.opsModalOpen()) {
+        this.opsModalOpen.set(false);
+      } else if (this.receiptModal()) {
+        this.closeReceipt();
+      }
+      return;
+    }
+
+    if (event.key === 'F2') {
+      event.preventDefault();
+      this.focusSearch();
+    } else if (event.key === 'F4') {
+      event.preventDefault();
+      if (this.cart().length > 0) this.holdCurrentBill();
+      else this.heldDrawerOpen.set(true);
+    } else if (event.key === 'F6') {
+      event.preventDefault();
+      this.openQuickAdd();
+    } else if (event.key === 'F8') {
+      event.preventDefault();
+      if (this.cart().length > 0) this.openCheckout('Cash');
+    } else if (event.key === 'F9') {
+      event.preventDefault();
+      if (this.cart().length > 0) this.openCheckout('UPI');
+    } else if (event.key === 'F10') {
+      event.preventDefault();
+      if (this.receiptModal()) {
+        this.printReceipt();
+      } else if (this.checkoutOpen()) {
+        this.completeWalkinOrder();
+      } else if (this.cart().length > 0) {
+        this.openCheckout(this.paymentMode());
+      }
+    }
+  }
+
+  // --- Catalog Loading ---
   loadCatalogProducts(): void {
     this.isLoading.set(true);
     const activeMerchant = this.authStore.activeMerchant();
@@ -105,48 +294,60 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
       this.isLoading.set(false);
       return;
     }
-    const activeTenant = activeMerchant.tenantId;
-    const outletId = activeMerchant.outletId;
-    this.catalogueApi.fetchProducts(outletId).subscribe({
+
+    this.catalogueApi.fetchProducts(activeMerchant.outletId).subscribe({
       next: (data) => {
-        if (data && data.length > 0) {
-          const mapped: PosProduct[] = data.map((p: any) => ({
-            id: p.id,
-            name: p.title || p.name,
-            emoji: this.getItemEmoji(p.title || p.name),
-            category: p.category || 'General',
-            price: p.priceRupees || Math.round((p.pricePaise || 0) / 100),
-            inStock: p.inStock !== false
+        const defaultGst = this.settings().defaultGstPercent;
+        const mapped: PosProduct[] = (data || []).map((p: any) => {
+          const variants: PosVariant[] = (p.variants || []).map((v: any) => ({
+            id: v.id,
+            name: v.name || 'Standard',
+            pricePaise: Number(v.pricePaise ?? p.pricePaise ?? 0),
+            mrpPaise: v.compareAtPricePaise ? Number(v.compareAtPricePaise) : p.compareAtPricePaise ? Number(p.compareAtPricePaise) : undefined,
+            stockCount: Number(v.stockCount ?? p.stockCount ?? 0),
+            sku: v.sku,
+            barcode: v.barcode,
           }));
-          this.products.set(mapped);
-        } else {
-          this.products.set(this.getFallbackProductsForTenant(activeTenant));
-        }
+          const primaryVar = variants[0];
+          const pricePaise = primaryVar?.pricePaise ?? Number(p.pricePaise ?? 0);
+          const mrpPaise = primaryVar?.mrpPaise ?? (p.compareAtPricePaise ? Number(p.compareAtPricePaise) : undefined);
+          const name = p.title || p.name || 'Item';
+          const isLoose = /\b(kg|gm|g|gram|litre|liter|ltr|loose)\b/i.test(`${name} ${primaryVar?.name || ''}`);
+
+          return {
+            id: p.id,
+            name,
+            emoji: this.getItemEmoji(name),
+            imageUrl: p.imageUrl || undefined,
+            category: p.category || 'General',
+            pricePaise,
+            mrpPaise,
+            price: Math.round(pricePaise / 100),
+            inStock: p.inStock !== false,
+            stockCount: Number(p.stockCount ?? primaryVar?.stockCount ?? 0),
+            gstPercent: typeof p.gstPercent === 'number' ? p.gstPercent : defaultGst,
+            variants,
+            isLooseWeight: isLoose,
+            unitLabel: isLoose ? 'kg' : undefined,
+          };
+        });
+        this.products.set(mapped);
         this.isLoading.set(false);
       },
       error: () => {
-        this.products.set(this.getFallbackProductsForTenant(activeTenant));
+        this.products.set([]);
         this.isLoading.set(false);
-      }
+      },
     });
-  }
-
-  /**
-   * Returns an empty array when the API call fails.
-   * The POS shows "no products found" so the merchant knows to check connectivity.
-   * No hardcoded fallback products -- they would show wrong prices and stock status.
-   */
-  private getFallbackProductsForTenant(_tenantId: string): PosProduct[] {
-    return [];
   }
 
   private getItemEmoji(name: string): string {
     const n = (name || '').toLowerCase();
     if (n.includes('tea') || n.includes('chai') || n.includes('coffee')) return '☕';
-    if (n.includes('milk') || n.includes('dairy') || n.includes('butter') || n.includes('paneer')) return '🥛';
-    if (n.includes('bread') || n.includes('bun') || n.includes('bakery') || n.includes('cake')) return '🍞';
-    if (n.includes('samosa') || n.includes('snack') || n.includes('chivda') || n.includes('bakarwadi')) return '🥟';
-    if (n.includes('rice') || n.includes('atta') || n.includes('dal') || n.includes('oil')) return '🌾';
+    if (n.includes('milk') || n.includes('dairy') || n.includes('butter') || n.includes('paneer') || n.includes('curd') || n.includes('dahi')) return '🥛';
+    if (n.includes('bread') || n.includes('bun') || n.includes('bakery') || n.includes('cake') || n.includes('biscuit')) return '🍞';
+    if (n.includes('samosa') || n.includes('snack') || n.includes('chivda') || n.includes('bakarwadi') || n.includes('namkeen')) return '🥟';
+    if (n.includes('rice') || n.includes('atta') || n.includes('dal') || n.includes('oil') || n.includes('sugar') || n.includes('wheat')) return '🌾';
     if (n.includes('barfi') || n.includes('sweet') || n.includes('laddoo') || n.includes('pedha')) return '🍰';
     if (n.includes('tomato') || n.includes('potato') || n.includes('sabji') || n.includes('vegetable')) return '🥦';
     if (n.includes('spinach') || n.includes('palak') || n.includes('coriander') || n.includes('kothimbir')) return '🥬';
@@ -154,19 +355,84 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
     if (n.includes('capsicum') || n.includes('shimla')) return '🫑';
     if (n.includes('ginger') || n.includes('adrak')) return '🫚';
     if (n.includes('chilli') || n.includes('mirchi')) return '🌶️';
-    if (n.includes('mango') || n.includes('fruit')) return '🥭';
+    if (n.includes('mango') || n.includes('apple') || n.includes('banana') || n.includes('fruit')) return '🥭';
+    if (n.includes('soap') || n.includes('shampoo') || n.includes('detergent')) return '🧴';
+    if (n.includes('egg')) return '🥚';
     return '📦';
   }
 
-  // Dynamic Categories derived from active merchant products
+  // --- Computed Categories, Favorites & Filtered Products ---
   readonly dynamicCategories = computed(() => {
-    const list = this.products();
     const set = new Set<string>();
-    list.forEach(p => {
+    this.products().forEach((p) => {
       if (p.category) set.add(p.category);
     });
     return ['All', ...Array.from(set)];
   });
+
+  readonly favoriteProducts = computed(() => {
+    const counts = this.salesCounts();
+    const list = this.products().filter((p) => p.inStock && (counts[p.id] || 0) > 0);
+    return list.sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0)).slice(0, 8);
+  });
+
+  readonly filteredProducts = computed(() => {
+    const q = this.searchQuery().toLowerCase().trim();
+    const cat = this.activeCategory();
+    let list = this.products();
+
+    if (cat !== 'All') {
+      list = list.filter((p) => p.category === cat);
+    }
+    if (q) {
+      list = list.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.category.toLowerCase().includes(q) ||
+          p.variants.some(
+            (v) =>
+              (v.barcode && v.barcode.toLowerCase().includes(q)) ||
+              (v.sku && v.sku.toLowerCase().includes(q)) ||
+              v.name.toLowerCase().includes(q)
+          )
+      );
+    }
+    return list;
+  });
+
+  // --- Bill Calculations (Integer Paise) ---
+  readonly cartItemsCount = computed(() =>
+    this.cart().reduce((sum, item) => sum + (item.isQuickAdd ? 1 : item.quantity >= 1 ? Math.round(item.quantity) : 1), 0)
+  );
+
+  readonly billCalc = computed(() =>
+    calculatePosBill(this.cart(), this.discountType(), this.discountValue(), this.settings().taxInclusive)
+  );
+
+  readonly upiUri = computed(() => {
+    const upiId = this.settings().merchantUpiId;
+    if (!upiId) return '';
+    return buildUpiPaymentUri(upiId, this.shopName, this.billCalc().grandTotalPaise, `POS-${Date.now().toString().slice(-4)}`);
+  });
+
+  readonly upiQrImageUrl = computed(() => {
+    const uri = this.upiUri();
+    return uri ? buildQrImageUrl(uri) : '';
+  });
+
+  readonly cashChangePaise = computed(() => {
+    const tendered = Math.round((Number(this.cashReceivedRupees()) || 0) * 100);
+    if (tendered <= 0) return 0;
+    return tendered - this.billCalc().grandTotalPaise;
+  });
+
+  readonly splitTotalPaise = computed(() =>
+    this.splitLegs().reduce((sum, leg) => sum + (Number(leg.amountPaise) || 0), 0)
+  );
+
+  readonly splitRemainingPaise = computed(() =>
+    this.billCalc().grandTotalPaise - this.splitTotalPaise()
+  );
 
   getCategoryBadge(cat: string): string {
     if (cat === 'All') return 'All';
@@ -179,203 +445,642 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
     return `🏷️ ${cat}`;
   }
 
-  // Filtered Products
-  readonly filteredProducts = computed(() => {
-    const q = this.searchQuery().toLowerCase().trim();
-    const cat = this.activeCategory();
-    let list = this.products();
-
-    if (cat !== 'All') {
-      list = list.filter(p => p.category === cat);
-    }
-
-    if (q) {
-      list = list.filter(p =>
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q)
-      );
-    }
-
-    return list;
-  });
-
-  // Cart calculations
-  readonly cartItemsCount = computed(() =>
-    this.cart().reduce((sum, item) => sum + item.quantity, 0)
-  );
-
-  readonly subtotal = computed(() =>
-    this.cart().reduce((sum, item) => sum + (item.product.price * item.quantity), 0)
-  );
-
-  readonly discountAmount = computed(() =>
-    Math.round((this.subtotal() * this.discountPercent()) / 100)
-  );
-
-  readonly taxableAmount = computed(() =>
-    this.subtotal() - this.discountAmount()
-  );
-
-  readonly taxAmount = computed(() =>
-    Math.round(this.taxableAmount() * 0.05) // 5% GST
-  );
-
-  readonly grandTotal = computed(() =>
-    this.taxableAmount() + this.taxAmount()
-  );
-
-  setCategory(cat: string) {
+  setCategory(cat: string): void {
     this.activeCategory.set(cat);
   }
 
-  setActiveMobileView(view: 'catalog' | 'ticket') {
+  setActiveMobileView(view: 'catalog' | 'ticket'): void {
     this.activeMobileView.set(view);
   }
 
-  addToCart(product: PosProduct) {
-    if (!product.inStock) {
-      this.showToast(`"${product.name}" is currently marked out of stock!`);
+  // --- Barcode Scan (HID USB / Bluetooth Scanner + Camera) ---
+  onSearchEnter(): void {
+    const q = this.searchQuery().trim();
+    if (!q) return;
+    if (this.tryAddByCode(q)) {
+      this.searchQuery.set('');
       return;
     }
+    const matches = this.filteredProducts();
+    if (matches.length === 1) {
+      this.onProductTap(matches[0]);
+      this.searchQuery.set('');
+      return;
+    }
+    this.audio.playErrorBuzz(this.settings().soundEnabled);
+    this.showToast(`No exact barcode/SKU match for "${q}"`);
+  }
 
-    this.cart.update(list => {
-      const existing = list.find(l => l.product.id === product.id);
-      if (existing) {
-        return list.map(l => l.product.id === product.id ? { ...l, quantity: l.quantity + 1 } : l);
+  tryAddByCode(code: string): boolean {
+    const clean = code.trim().toLowerCase();
+    if (!clean) return false;
+
+    for (const prod of this.products()) {
+      const matchedVar = prod.variants.find(
+        (v) =>
+          (v.barcode && v.barcode.toLowerCase() === clean) ||
+          (v.sku && v.sku.toLowerCase() === clean)
+      );
+      if (matchedVar) {
+        this.addVariantToCart(prod, matchedVar);
+        this.audio.playScanBeep(this.settings().soundEnabled);
+        return true;
       }
-      return [...list, { product, quantity: 1 }];
-    });
-
-    this.showToast(`+ Added 1x ${product.name}`);
+      if (prod.id.toLowerCase() === clean) {
+        this.onProductTap(prod);
+        this.audio.playScanBeep(this.settings().soundEnabled);
+        return true;
+      }
+    }
+    return false;
   }
 
-  updateQty(productId: string, delta: number) {
-    this.cart.update(list => {
-      return list
-        .map(l => {
-          if (l.product.id === productId) {
-            const nextQty = l.quantity + delta;
-            return nextQty > 0 ? { ...l, quantity: nextQty } : null;
-          }
-          return l;
-        })
-        .filter((l): l is CartLine => l !== null);
-    });
+  openScanner(): void {
+    this.scannerManualCode.set('');
+    this.scannerStatus.set('');
+    this.scannerOpen.set(true);
+    if (this.cameraSupported()) {
+      void this.startCameraScanner();
+    } else {
+      this.scannerStatus.set('Camera barcode detection unavailable on this browser. Type/scan with USB scanner below.');
+    }
   }
 
-  increaseQty(productId: string) {
-    this.updateQty(productId, 1);
+  closeScanner(): void {
+    this.stopCameraScanner();
+    this.scannerOpen.set(false);
+    this.focusSearch();
   }
 
-  decreaseQty(productId: string) {
-    this.updateQty(productId, -1);
+  private async startCameraScanner(): Promise<void> {
+    try {
+      this.scannerStatus.set('Starting camera...');
+      this.cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      });
+      setTimeout(() => {
+        const video = this.scannerVideoRef?.nativeElement;
+        if (!video || !this.cameraStream) return;
+        video.srcObject = this.cameraStream;
+        void video.play().catch(() => {});
+        this.scannerStatus.set('Point camera at product barcode...');
+
+        const detector = new (window as any).BarcodeDetector({
+          formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'],
+        });
+        this.scanLoopTimer = setInterval(async () => {
+          try {
+            if (!video || video.readyState < 2) return;
+            const barcodes = await detector.detect(video);
+            if (barcodes && barcodes.length > 0) {
+              const code = String(barcodes[0].rawValue || '').trim();
+              if (code) {
+                if (this.tryAddByCode(code)) {
+                  this.scannerStatus.set(`Added barcode ${code}!`);
+                  this.closeScanner();
+                } else {
+                  this.audio.playErrorBuzz(this.settings().soundEnabled);
+                  this.scannerStatus.set(`Unknown barcode: ${code}`);
+                  this.scannerManualCode.set(code);
+                }
+              }
+            }
+          } catch {}
+        }, 350);
+      }, 100);
+    } catch {
+      this.scannerStatus.set('Camera permission denied. Use manual input or USB scanner.');
+    }
   }
 
-  removeFromCart(productId: string) {
-    this.cart.update(list => list.filter(l => l.product.id !== productId));
+  private stopCameraScanner(): void {
+    if (this.scanLoopTimer) {
+      clearInterval(this.scanLoopTimer);
+      this.scanLoopTimer = null;
+    }
+    if (this.cameraStream) {
+      this.cameraStream.getTracks().forEach((t) => t.stop());
+      this.cameraStream = null;
+    }
   }
 
-  clearCart() {
-    this.cart.set([]);
+  submitManualBarcode(): void {
+    const code = this.scannerManualCode().trim();
+    if (!code) return;
+    if (this.tryAddByCode(code)) {
+      this.closeScanner();
+    } else {
+      this.audio.playErrorBuzz(this.settings().soundEnabled);
+      this.scannerStatus.set(`Barcode "${code}" not found in catalogue. Use Quick Add to bill instantly.`);
+    }
   }
 
-  simulateBarcodeScan() {
-    const list = this.products();
-    if (list.length === 0) {
-      this.showToast('No products in catalogue to scan.');
+  // --- Cart Operations ---
+  onProductTap(product: PosProduct): void {
+    if (!product.inStock) {
+      this.audio.playErrorBuzz(this.settings().soundEnabled);
+      this.showToast(`"${product.name}" is marked out of stock!`);
       return;
     }
-    const randomProd = list[Math.floor(Math.random() * list.length)];
-    this.addToCart(randomProd);
+    if (product.variants.length > 1) {
+      this.variantPickerProduct.set(product);
+      return;
+    }
+    const singleVariant: PosVariant = product.variants[0] || {
+      id: product.id,
+      name: '',
+      pricePaise: product.pricePaise,
+      mrpPaise: product.mrpPaise,
+      stockCount: product.stockCount,
+    };
+    this.addVariantToCart(product, singleVariant);
   }
 
-  setDiscount(pct: number) {
-    this.discountPercent.set(pct);
+  addVariantToCart(product: PosProduct, variant: PosVariant): void {
+    const key = `${product.id}::${variant.id}`;
+    this.cart.update((list) => {
+      const existing = list.find((l) => l.key === key);
+      if (existing) {
+        return list.map((l) => (l.key === key ? { ...l, quantity: Number((l.quantity + 1).toFixed(3)) } : l));
+      }
+      const line: CartLine = {
+        key,
+        productId: product.id,
+        variantId: variant.id,
+        name: product.name,
+        variantName: variant.name && variant.name !== 'Standard' ? variant.name : undefined,
+        emoji: product.emoji,
+        unitPricePaise: variant.pricePaise,
+        mrpPaise: variant.mrpPaise,
+        gstPercent: product.gstPercent,
+        quantity: 1,
+        unitLabel: product.unitLabel,
+      };
+      return [...list, line];
+    });
+    this.variantPickerProduct.set(null);
+    this.audio.playScanBeep(this.settings().soundEnabled);
+    this.showToast(`+ Added ${product.name}${variant.name && variant.name !== 'Standard' ? ` (${variant.name})` : ''}`);
   }
 
-  completeWalkinOrder() {
-    if (this.isSubmitting()) return;
+  updateQty(key: string, delta: number): void {
+    this.cart.update((list) =>
+      list
+        .map((l) => {
+          if (l.key !== key) return l;
+          const next = Number((l.quantity + delta).toFixed(3));
+          return next > 0 ? { ...l, quantity: next } : null;
+        })
+        .filter((l): l is CartLine => l !== null)
+    );
+  }
+
+  removeFromCart(key: string): void {
+    this.cart.update((list) => list.filter((l) => l.key !== key));
+  }
+
+  clearCart(): void {
+    this.cart.set([]);
+    this.discountValue.set(0);
+    this.cashReceivedRupees.set(null);
+  }
+
+  // --- Quantity / Weight / ₹-Worth / Note Editor ---
+  openQtyEditor(line: CartLine): void {
+    this.qtyEditorLine.set(line);
+    this.qtyDraft.set(String(line.quantity));
+    this.worthRupeesDraft.set('');
+    this.noteDraft.set(line.note || '');
+  }
+
+  applyWeightPreset(weightKg: number): void {
+    this.qtyDraft.set(String(weightKg));
+    this.worthRupeesDraft.set('');
+  }
+
+  applyWorthRupees(): void {
+    const line = this.qtyEditorLine();
+    const rupees = Number(this.worthRupeesDraft());
+    if (!line || !rupees || rupees <= 0 || line.unitPricePaise <= 0) return;
+    const calculatedQty = Number(((rupees * 100) / line.unitPricePaise).toFixed(3));
+    this.qtyDraft.set(String(calculatedQty));
+  }
+
+  saveQtyEditor(): void {
+    const line = this.qtyEditorLine();
+    if (!line) return;
+    const parsedQty = Math.max(0.01, Number(this.qtyDraft()) || 1);
+    const note = this.noteDraft().trim();
+    this.cart.update((list) =>
+      list.map((l) => (l.key === line.key ? { ...l, quantity: parsedQty, note: note || undefined } : l))
+    );
+    this.qtyEditorLine.set(null);
+  }
+
+  // --- Smart Quick-Add (Unlisted Item) ---
+  openQuickAdd(): void {
+    this.quickAddName.set('');
+    this.quickAddPrice.set('');
+    this.quickAddGst.set(this.settings().defaultGstPercent);
+    this.quickAddOpen.set(true);
+  }
+
+  addQuickItem(): void {
+    const priceRupees = Number(this.quickAddPrice());
+    if (!priceRupees || priceRupees <= 0) {
+      this.showToast('Enter a valid price amount.');
+      return;
+    }
+    const name = this.quickAddName().trim() || 'Loose / Quick Item';
+    const key = `quick-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const line: CartLine = {
+      key,
+      productId: 'pos-item',
+      variantId: 'pos-var',
+      name,
+      emoji: '⚡',
+      unitPricePaise: Math.round(priceRupees * 100),
+      gstPercent: Number(this.quickAddGst()) || 0,
+      quantity: 1,
+      isQuickAdd: true,
+    };
+    this.cart.update((list) => [...list, line]);
+    this.quickAddOpen.set(false);
+    this.audio.playScanBeep(this.settings().soundEnabled);
+    this.showToast(`+ Added ${name} (₹${priceRupees})`);
+  }
+
+  // --- Hold / Park Bills ---
+  holdCurrentBill(): void {
+    if (this.cart().length === 0) {
+      this.showToast('Cart is empty — nothing to hold.');
+      return;
+    }
+    const bill: HeldBill = {
+      id: `HOLD-${Date.now()}`,
+      label: !this.isGuest() && this.custName().trim()
+        ? this.custName().trim()
+        : this.settings().mode === 'food' && this.tableLabel()
+          ? this.tableLabel()
+          : `Bill #${this.heldBills().length + 1}`,
+      customerName: this.custName(),
+      customerPhone: this.custPhone(),
+      tableLabel: this.tableLabel(),
+      items: [...this.cart()],
+      discountType: this.discountType(),
+      discountValue: this.discountValue(),
+      createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      totalPaise: this.billCalc().grandTotalPaise,
+    };
+    this.heldBills.update((list) => {
+      const next = [bill, ...list].slice(0, 10);
+      this.storage.saveHeldBills(this.tenantId, next);
+      return next;
+    });
+    this.clearCart();
+    this.showToast(`Held "${bill.label}" — ready for next customer!`);
+  }
+
+  recallHeldBill(bill: HeldBill): void {
+    if (this.cart().length > 0) {
+      this.holdCurrentBill();
+    }
+    this.cart.set([...bill.items]);
+    this.custName.set(bill.customerName);
+    this.custPhone.set(bill.customerPhone);
+    if (bill.customerName || bill.customerPhone) {
+      this.isGuest.set(false);
+    }
+    this.tableLabel.set(bill.tableLabel || 'Takeaway');
+    this.discountType.set(bill.discountType);
+    this.discountValue.set(bill.discountValue);
+    this.heldBills.update((list) => {
+      const next = list.filter((b) => b.id !== bill.id);
+      this.storage.saveHeldBills(this.tenantId, next);
+      return next;
+    });
+    this.heldDrawerOpen.set(false);
+    this.showToast(`Recalled "${bill.label}"`);
+  }
+
+  deleteHeldBill(id: string): void {
+    this.heldBills.update((list) => {
+      const next = list.filter((b) => b.id !== id);
+      this.storage.saveHeldBills(this.tenantId, next);
+      return next;
+    });
+  }
+
+  // --- Discount ---
+  setDiscountPercent(pct: number): void {
+    this.discountType.set('percent');
+    this.discountValue.set(pct);
+  }
+
+  // --- Checkout & Split Payments ---
+  openCheckout(mode?: PaymentMode): void {
     if (this.cart().length === 0) {
       this.showToast('Please add items to ticket first!');
       return;
     }
+    if (mode) {
+      this.paymentMode.set(mode);
+    }
+    const totalPaise = this.billCalc().grandTotalPaise;
+    if (this.paymentMode() === 'Cash' && !this.cashReceivedRupees()) {
+      this.cashReceivedRupees.set(totalPaise / 100);
+    }
+    if (this.paymentMode() === 'Split') {
+      const half = Math.round(totalPaise / 2 / 100) * 100;
+      this.splitLegs.set([
+        { mode: 'Cash', amountPaise: half },
+        { mode: 'UPI', amountPaise: totalPaise - half },
+      ]);
+    }
+    this.checkoutOpen.set(true);
+  }
+
+  selectPaymentMode(mode: PaymentMode): void {
+    this.paymentMode.set(mode);
+    const totalPaise = this.billCalc().grandTotalPaise;
+    if (mode === 'Cash') {
+      this.cashReceivedRupees.set(totalPaise / 100);
+    } else if (mode === 'Split') {
+      const half = Math.round(totalPaise / 2 / 100) * 100;
+      this.splitLegs.set([
+        { mode: 'Cash', amountPaise: half },
+        { mode: 'UPI', amountPaise: totalPaise - half },
+      ]);
+    }
+  }
+
+  setCashChip(rupees: number | 'exact'): void {
+    this.cashReceivedRupees.set(rupees === 'exact' ? this.billCalc().grandTotalPaise / 100 : rupees);
+  }
+
+  updateSplitLegAmount(index: number, rupeesStr: string): void {
+    const amountPaise = Math.max(0, Math.round((Number(rupeesStr) || 0) * 100));
+    this.splitLegs.update((legs) => legs.map((l, i) => (i === index ? { ...l, amountPaise } : l)));
+  }
+
+  updateSplitLegMode(index: number, mode: 'UPI' | 'Cash' | 'Card' | 'Udhaar'): void {
+    this.splitLegs.update((legs) => legs.map((l, i) => (i === index ? { ...l, mode } : l)));
+  }
+
+  fillRemainingSplit(index: number): void {
+    const rem = this.splitRemainingPaise();
+    if (rem <= 0) return;
+    this.splitLegs.update((legs) =>
+      legs.map((l, i) => (i === index ? { ...l, amountPaise: l.amountPaise + rem } : l))
+    );
+  }
+
+  completeWalkinOrder(): void {
+    if (this.isSubmitting() || this.cart().length === 0) return;
+
+    const calc = this.billCalc();
+    const mode = this.paymentMode();
+
+    let paymentBreakdown: PaymentLeg[] = [];
+    if (mode === 'Split') {
+      if (this.splitRemainingPaise() !== 0) {
+        this.showToast(`Split payments must equal ${formatRupees(calc.grandTotalPaise)}.`);
+        return;
+      }
+      paymentBreakdown = this.splitLegs().filter((l) => l.amountPaise > 0);
+    } else {
+      paymentBreakdown = [{ mode, amountPaise: calc.grandTotalPaise }];
+    }
 
     this.isSubmitting.set(true);
-    const nextTokenNum = Math.floor(Math.random() * 50) + 20;
-    const token = `Q-${nextTokenNum}`;
-    const custName = this.isGuest() ? 'Walk-in Guest' : (this.custName().trim() || 'Walk-in Customer');
-    const custPhone = this.isGuest() ? undefined : this.custPhone().trim();
-    const cartItems = [...this.cart()];
-    const subtotalVal = this.subtotal();
-    const discountVal = this.discountAmount();
-    const taxVal = this.taxAmount();
-    const grandVal = this.grandTotal();
-    const paymentModeVal = this.paymentMode();
+    const idempotencyKey = `pos-${this.tenantId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const customerName = this.isGuest() ? 'Walk-in Guest' : this.custName().trim() || 'Walk-in Customer';
+    const customerPhone = this.isGuest() ? '' : this.custPhone().trim();
+    const tableLabel = this.settings().mode === 'food' ? this.tableLabel() : undefined;
+    const items = [...this.cart()];
+    const cashReceivedPaise =
+      mode === 'Cash' && this.cashReceivedRupees() !== null
+        ? Math.round(Number(this.cashReceivedRupees()) * 100)
+        : undefined;
+    const changeReturnedPaise =
+      cashReceivedPaise !== undefined && cashReceivedPaise > calc.grandTotalPaise
+        ? cashReceivedPaise - calc.grandTotalPaise
+        : undefined;
 
-    const orderPayload = {
-      customerName: custName,
-      customerPhone: custPhone,
-      items: cartItems.map(c => ({
-        productId: c.product.id,
-        id: c.product.id,
-        title: c.product.name,
-        name: c.product.name,
+    const payload = {
+      idempotencyKey,
+      customerName,
+      customerPhone,
+      posMode: this.settings().mode,
+      tableLabel,
+      items: items.map((c) => ({
+        productId: c.productId,
+        variantId: c.variantId,
+        title: c.variantName ? `${c.name} (${c.variantName})` : c.name,
+        name: c.name,
         quantity: c.quantity,
-        price: c.product.price,
-        unitPricePaise: Math.round(Number(c.product.price || 0) * 100),
+        unitLabel: c.unitLabel,
+        unitPricePaise: c.unitPricePaise,
+        lineTotalPaise: Math.round(c.unitPricePaise * c.quantity),
+        gstPercent: c.gstPercent,
+        note: c.note,
       })),
-      subtotalPaise: Math.round(subtotalVal * 100),
-      discountPaise: Math.round(discountVal * 100),
-      taxPaise: Math.round(taxVal * 100),
-      totalAmountPaise: Math.round(grandVal * 100),
-      paymentMethod: paymentModeVal,
-      paymentMode: paymentModeVal,
+      subtotalPaise: calc.subtotalPaise,
+      discountPaise: calc.discountPaise,
+      taxPaise: calc.taxPaise,
+      roundOffPaise: calc.roundOffPaise,
+      mrpSavingsPaise: calc.mrpSavingsPaise,
+      totalAmountPaise: calc.grandTotalPaise,
+      gstSummary: calc.gstSlabs,
+      paymentMethod:
+        mode === 'Split'
+          ? paymentBreakdown.map((p) => `${p.mode}:${Math.round(p.amountPaise / 100)}`).join('+')
+          : mode,
+      paymentMode: mode,
+      paymentBreakdown,
+      cashReceivedPaise,
+      changeReturnedPaise,
       fulfillmentType: 'WALK_IN',
-      discount: discountVal,
-      notes: `POS Counter Ticket ${token} (${paymentModeVal})`,
-      token
+      discount: Math.round(calc.discountPaise / 100),
+      notes: tableLabel ? `${tableLabel} (${mode})` : `POS Counter (${mode})`,
     };
 
-    this.orderApi.createWalkinOrder(orderPayload).subscribe({
+    const now = new Date();
+    const baseReceipt: CompletedWalkinReceipt = {
+      token: 'T-001',
+      orderId: `LOCAL-${Date.now().toString().slice(-5)}`,
+      shopName: this.shopName,
+      shopGstin: this.settings().merchantGstin || undefined,
+      customerName,
+      customerPhone: customerPhone || undefined,
+      tableLabel,
+      posMode: this.settings().mode,
+      items,
+      calc,
+      paymentMode: mode,
+      paymentBreakdown,
+      cashReceivedPaise,
+      changeReturnedPaise,
+      timestamp: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      dateLabel: now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+      taxInclusive: this.settings().taxInclusive,
+    };
+
+    this.orderApi.createWalkinOrder(payload).subscribe({
       next: (res) => {
         this.isSubmitting.set(false);
         const createdOrder = res?.data || res?.order || res;
-        const receipt: CompletedWalkinReceipt = {
-          token,
-          orderId: createdOrder?.orderNumber || createdOrder?.id || `#WALK-${Date.now().toString().slice(-4)}`,
-          customerName: custName,
-          customerPhone: custPhone,
-          items: cartItems,
-          subtotal: subtotalVal,
-          discount: discountVal,
-          tax: taxVal,
-          grandTotal: grandVal,
-          paymentMode: paymentModeVal,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        const meta = createdOrder?.events?.[0]?.metadata || {};
+        const finalReceipt: CompletedWalkinReceipt = {
+          ...baseReceipt,
+          token: res?.token || meta.pickupToken || createdOrder?.orderNumber?.slice(-5) || 'T-001',
+          orderId: createdOrder?.orderNumber || createdOrder?.id || baseReceipt.orderId,
+          offlinePending: false,
         };
-        this.receiptModal.set(receipt);
-        this.clearCart();
-        this.discountPercent.set(0);
-        this.activeMobileView.set('catalog');
-        this.showToast(`POS Order ${receipt.orderId} billed & synced!`);
+        this.finishCheckout(finalReceipt, items);
       },
       error: (err) => {
         this.isSubmitting.set(false);
-        this.showToast(err?.error?.message || 'Failed to record walk-in order');
-      }
+        // Offline-first fallback: never stop billing when internet fluctuates!
+        if (err?.status === 0 || err?.status >= 502) {
+          const offlineReceipt: CompletedWalkinReceipt = {
+            ...baseReceipt,
+            token: `OFF-${String(this.offlineQueue().length + 1).padStart(2, '0')}`,
+            offlinePending: true,
+          };
+          const entry: OfflineOrderEntry = {
+            idempotencyKey,
+            localRef: offlineReceipt.orderId,
+            payload,
+            receipt: offlineReceipt,
+            createdAt: now.toISOString(),
+            attempts: 0,
+          };
+          this.offlineQueue.update((q) => {
+            const next = [...q, entry];
+            this.storage.saveOfflineQueue(this.tenantId, next);
+            return next;
+          });
+          this.finishCheckout(offlineReceipt, items);
+          this.showToast('Offline: Bill saved locally & will auto-sync when online.');
+        } else {
+          this.audio.playErrorBuzz(this.settings().soundEnabled);
+          this.showToast(err?.error?.message || 'Failed to record walk-in order');
+        }
+      },
     });
   }
 
-  closeReceipt() {
-    this.receiptModal.set(null);
+  private finishCheckout(receipt: CompletedWalkinReceipt, soldItems: CartLine[]): void {
+    this.storage.incrementSalesCounts(
+      this.tenantId,
+      soldItems.filter((i) => !i.isQuickAdd).map((i) => i.productId)
+    );
+    this.salesCounts.set(this.storage.getSalesCounts(this.tenantId));
+
+    // Phase 4: Record recent bill for Returns/Reprint
+    const existingSales = this.storage.getRecentSales(this.tenantId);
+    this.storage.saveRecentSales(this.tenantId, [
+      {
+        orderId: receipt.orderId,
+        token: receipt.token,
+        customerName: receipt.customerName,
+        customerPhone: receipt.customerPhone,
+        grandTotalPaise: receipt.calc.grandTotalPaise,
+        refundedPaise: 0,
+        paymentMode: receipt.paymentMode,
+        paymentBreakdown: receipt.paymentBreakdown,
+        receipt,
+        createdAt: new Date().toISOString(),
+      },
+      ...existingSales,
+    ]);
+
+    // Phase 4: Update active Shift X/Z-Report totals
+    this.storage.recordSaleInActiveShift(this.tenantId, receipt.paymentBreakdown);
+
+    // Phase 4: Auto-record Udhaar portion into Khata Ledger
+    const udhaarTotalPaise = receipt.paymentBreakdown
+      .filter((leg) => leg.mode === 'Udhaar')
+      .reduce((sum, leg) => sum + (Number(leg.amountPaise) || 0), 0);
+    if (udhaarTotalPaise > 0) {
+      this.storage.recordKhataUdhaar(
+        this.tenantId,
+        receipt.customerName,
+        receipt.customerPhone,
+        udhaarTotalPaise,
+        receipt.orderId
+      );
+    }
+
+    this.checkoutOpen.set(false);
+    this.receiptModal.set(receipt);
+    this.clearCart();
+    this.activeMobileView.set('catalog');
+    this.audio.playCheckoutChime(this.settings().soundEnabled);
+
+    if (this.settings().autoPrint) {
+      setTimeout(() => this.printReceipt(), 250);
+    }
   }
 
-  printReceipt() {
+  // --- Offline Queue Auto-Sync ---
+  async syncOfflineQueue(): Promise<void> {
+    if (this.isSyncingOffline()) return;
+    const queue = this.offlineQueue();
+    if (queue.length === 0) return;
+
+    this.isSyncingOffline.set(true);
+    const remaining: OfflineOrderEntry[] = [];
+    let syncedCount = 0;
+
+    for (const entry of queue) {
+      try {
+        await new Promise<void>((resolve, reject) => {
+          this.orderApi.createWalkinOrder(entry.payload).subscribe({
+            next: () => resolve(),
+            error: (err) => reject(err),
+          });
+        });
+        syncedCount++;
+      } catch (err: any) {
+        remaining.push({
+          ...entry,
+          attempts: entry.attempts + 1,
+          lastError: err?.error?.message || 'Network unavailable',
+        });
+      }
+    }
+
+    this.offlineQueue.set(remaining);
+    this.storage.saveOfflineQueue(this.tenantId, remaining);
+    this.isSyncingOffline.set(false);
+
+    if (syncedCount > 0) {
+      this.showToast(`Synced ${syncedCount} offline bill(s) to server!`);
+    }
+  }
+
+  // --- Receipt Actions ---
+  closeReceipt(): void {
+    this.receiptModal.set(null);
+    this.focusSearch();
+  }
+
+  printReceipt(): void {
     window.print();
   }
 
-  private showToast(msg: string) {
+  shareWhatsApp(receipt: CompletedWalkinReceipt): void {
+    const url = buildWhatsAppBillUrl(receipt);
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  private showToast(msg: string): void {
     this.posToast.set(msg);
-    setTimeout(() => this.posToast.set(null), 2500);
+    setTimeout(() => {
+      if (this.posToast() === msg) this.posToast.set(null);
+    }, 2800);
   }
 }
