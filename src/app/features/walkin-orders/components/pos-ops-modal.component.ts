@@ -800,7 +800,7 @@ export class PosOpsModalComponent implements OnChanges {
               customerId: c.id,
               type: e.type,
               amountPaise: e.amountPaise,
-              paymentMode: e.paymentMode || undefined,
+              paymentMode: (e.paymentMode === 'Cash' || e.paymentMode === 'UPI' || e.paymentMode === 'Card') ? e.paymentMode : undefined,
               billRef: e.billRef || undefined,
               note: e.note || undefined,
               createdAt: e.createdAt,
