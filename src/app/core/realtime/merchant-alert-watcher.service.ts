@@ -18,7 +18,8 @@ interface OrderAlertPluginInterface {
 }
 
 const OrderAlertNative = registerPlugin<OrderAlertPluginInterface>('OrderAlert');
-const POLL_INTERVAL_MS = 10_000;
+// Million-user scale: only poll as fallback when WebSocket is down and tab is visible
+const FALLBACK_POLL_INTERVAL_MS = 45_000;
 
 /**
  * Watches real-time WebSocket events and background polls globally across all authenticated
@@ -41,6 +42,7 @@ export class MerchantAlertWatcherService {
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private activeOutletKey: string | null = null;
   private permissionPrompted = false;
+  private wsHealthy = false;
 
   readonly ordersChanged$ = new Subject<void>();
 
@@ -82,19 +84,28 @@ export class MerchantAlertWatcherService {
     this.syncNativeOrderMonitor();
 
     const tenantId = this.merchantAuth.activeMerchant()?.tenantId;
+    this.wsHealthy = false;
     try {
       this.wsSub = this.realtime.connectOrderInbox(outletId, tenantId).subscribe({
-        next: (event: any) => this.handleRealtimeEvent(event),
+        next: (event: any) => {
+          this.wsHealthy = true;
+          this.handleRealtimeEvent(event);
+        },
         error: () => {
-          // Background polling stays active as fallback
+          this.wsHealthy = false;
         },
       });
     } catch {
-      // Fallback polling handles notifications when WebSocket is unavailable
+      this.wsHealthy = false;
     }
 
+    // Seed once on connect, then only poll when WebSocket is unhealthy and app is visible
     this.pollNow();
-    this.pollTimer = setInterval(() => this.pollNow(), POLL_INTERVAL_MS);
+    this.pollTimer = setInterval(() => {
+      if (this.wsHealthy) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      this.pollNow();
+    }, FALLBACK_POLL_INTERVAL_MS);
   }
 
   private syncNativeOrderMonitor(): void {

@@ -1,20 +1,33 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClientAdapter } from '@nukkadnow/api-client';
 import { Observable, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError, map, shareReplay, tap } from 'rxjs/operators';
 import { ProductItem } from '../models/catalogue-view.model';
+
+const CATALOG_CACHE_TTL_MS = 60_000;
 
 @Injectable({ providedIn: 'root' })
 export class CatalogueApi {
   private http = inject(HttpClientAdapter);
   private readonly baseUrl = '/api/v1/merchant/catalog/products';
+  private readonly productsCache = new Map<string, { expiresAt: number; obs$: Observable<ProductItem[]> }>();
 
-  fetchProducts(outletId?: string): Observable<ProductItem[]> {
+  invalidateProductsCache(): void {
+    this.productsCache.clear();
+  }
+
+  fetchProducts(outletId?: string, forceRefresh = false): Observable<ProductItem[]> {
+    const cacheKey = outletId && outletId !== 'outlet-main' ? outletId : '__default__';
+    const cached = this.productsCache.get(cacheKey);
+    if (!forceRefresh && cached && Date.now() < cached.expiresAt) {
+      return cached.obs$;
+    }
+
     const params: Record<string, string> = {};
     if (outletId && outletId !== 'outlet-main') {
       params['outletId'] = outletId;
     }
-    return this.http.get<any[]>(this.baseUrl, Object.keys(params).length > 0 ? params : undefined).pipe(
+    const obs$ = this.http.get<any[]>(this.baseUrl, Object.keys(params).length > 0 ? params : undefined).pipe(
       map(items => {
         if (!items || items.length === 0) return [];
         return items.map((p: any) => ({
@@ -45,9 +58,14 @@ export class CatalogueApi {
       }),
       catchError(err => {
         console.warn('Catalog API error or unreachable:', err);
+        this.productsCache.delete(cacheKey);
         return of([]);
-      })
+      }),
+      shareReplay(1)
     );
+
+    this.productsCache.set(cacheKey, { expiresAt: Date.now() + CATALOG_CACHE_TTL_MS, obs$ });
+    return obs$;
   }
 
   uploadProductImage(payload: {
@@ -86,7 +104,9 @@ export class CatalogueApi {
           ],
     };
 
-    return this.http.post<any>(this.baseUrl, payload);
+    return this.http.post<any>(this.baseUrl, payload).pipe(
+      tap(() => this.invalidateProductsCache())
+    );
   }
 
   updateProduct(productId: string, product: Partial<ProductItem>): Observable<any> {
@@ -98,15 +118,21 @@ export class CatalogueApi {
     if (product.inStock !== undefined) payload['isAvailable'] = product.inStock;
     if (product.pricePaise !== undefined) payload['pricePaise'] = product.pricePaise;
     if (product.compareAtPricePaise !== undefined) payload['compareAtPricePaise'] = product.compareAtPricePaise;
-    return this.http.put<any>(`${this.baseUrl}/${encodeURIComponent(productId)}`, payload);
+    return this.http.put<any>(`${this.baseUrl}/${encodeURIComponent(productId)}`, payload).pipe(
+      tap(() => this.invalidateProductsCache())
+    );
   }
 
   deleteProduct(productId: string): Observable<any> {
-    return this.http.delete<any>(`${this.baseUrl}/${encodeURIComponent(productId)}`);
+    return this.http.delete<any>(`${this.baseUrl}/${encodeURIComponent(productId)}`).pipe(
+      tap(() => this.invalidateProductsCache())
+    );
   }
 
   updatePricing(productId: string, payload: { variantId: string; pricePaise: number }): Observable<any> {
-    return this.http.patch<any>(`${this.baseUrl}/${productId}/pricing`, payload);
+    return this.http.patch<any>(`${this.baseUrl}/${productId}/pricing`, payload).pipe(
+      tap(() => this.invalidateProductsCache())
+    );
   }
 
   fetchMasterCatalog(params: {

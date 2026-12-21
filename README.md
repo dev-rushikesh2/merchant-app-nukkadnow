@@ -18,6 +18,24 @@ The standalone web and mobile merchant management application for NukkadNow quic
 
 ## 📋 Comprehensive Changelog & Architectural Log
 
+### [Release: 2026-12-21] — Next-Gen Shop POS (Phases 1–5), Persistent Login, Light Theme & Professional Icons
+
+- **Persistent Merchant Login (No Forced Relogin):**
+  - Added `MerchantTokenRefreshService` (`src/app/core/auth/merchant-token-refresh.service.ts`) with single-flight refresh deduplication, offline-safe session retention (`status === 0` / `5xx` never logs users out), and proactive refresh on startup, app resume (`visibilitychange`), reconnect (`online`), and every 10 minutes.
+  - Updated `merchantAuthGuard`, `errorInterceptor`, and `AppComponent` so expired access tokens refresh silently and retry failed `401` requests transparently.
+- **Next-Gen Counter POS (`/walkin-orders`, Phases 1–5):**
+  - **Core Speed POS:** Dual mode (`Retail / Kirana` & `Food / KOT`), real HID USB/Bluetooth + Camera barcode scanning (`BarcodeDetector`), multi-variant picker, decimal loose-weight editor (`100g`–`5kg` & `₹` worth calculator), 2-tap **Quick Add**, **Hold / Recall Bills** (up to 10), keyboard shortcuts (`F2`, `F4`, `F6`, `F8`, `F9`, `F10`, `Esc`), auto-favorites strip, and MRP savings banner.
+  - **GST, Payments & Receipts:** Integer-paise per-item GST engine (CGST/SGST, tax-inclusive & exclusive), `%`/`₹` discounts, dynamic exact-amount **UPI QR**, **Cash Tendered & Change Due** calculator, **Split Payments**, `58mm`/`80mm` thermal print layout, **Bluetooth ESC/POS** printing (`pos-escpos.service.ts`), and 1-tap **WhatsApp** bill share.
+  - **Offline-First:** IndexedDB catalog mirror (`pos-catalog-db.service.ts`) + offline bill queue with `idempotencyKey` auto-sync.
+  - **Khata, Returns & Shift Z-Report (`pos-ops-modal.component.ts`):** Customer Udhaar/Khata ledger with partial settlements & WhatsApp reminders, recent bills lookup/reprint/returns, and cash drawer open/close X/Z-Report with variance tracking.
+  - **Pro Features:** Table floor grid with occupied indicators & station-wise KOT routing (`pos-kot-panel.component.ts`), plus Hindi/Marathi/English **Voice Quick-Add** (`pos-voice.service.ts`).
+- **UI/UX Polish & Real Data Only:**
+  - Switched sidebar to a unified **Soft Lavender-White (`#F8F7FF`)** light theme with slim lavender scrollbar; hid main right-edge scrollbar cleanly.
+  - Created reusable Lucide-style outline SVG icon component (`pos-icon.component.ts`) and upgraded Sidebar (all 16 items), Counter POS, Khata/Returns/Shift modal, KOT panel, Dashboard, and Notifications from emojis to crisp vector icons.
+  - Upgraded **Home Dashboard** with Needs Attention strip, POS-first quick actions, live Cash/UPI/Card/Udhaar split, Low Stock Alerts, Pending Khata reminders, and honest empty states.
+  - Moved audio & background push toggles into **Settings** and simplified **Notifications** to a clean live-only feed (filtering out legacy test-push rows).
+  - Compacted **Quick Setup (Master List)** to a small `⚡ Master List` corner pill in Catalogue.
+
 ### [Release: 2026-12-02] — Multi-Role Approval Login Fix, Master Catalog Setup, Topbar Wave Header & Light Android Theme
 
 - **Approved Merchant OTP Login Fix ([merchant-auth.utils.ts](file:///C:/Nukkadnow/merchant-app-nukkadnow/src/app/core/auth/merchant-auth.utils.ts)):**
