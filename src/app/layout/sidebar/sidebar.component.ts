@@ -2,11 +2,12 @@ import { Component, ChangeDetectionStrategy, inject, output } from '@angular/cor
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { StaffPermissionStore } from '../../core/permissions/staff-permission.store';
 import { LanguageService } from '../../core/i18n/language.service';
+import { PosIconComponent } from '../../features/walkin-orders/components/pos-icon.component';
 
 @Component({
   selector: 'merchant-sidebar',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, PosIconComponent],
   template: `
     <aside class="sidebar">
       <div class="brand">
@@ -57,24 +58,24 @@ import { LanguageService } from '../../core/i18n/language.service';
       <nav class="nav-menu">
         <div class="nav-section">Operations</div>
         <a routerLink="/dashboard" (click)="close.emit()" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="nav-link">
-          <span class="link-icon">📊</span>
+          <pos-icon name="layout-dashboard" [size]="17" [strokeWidth]="1.9"></pos-icon>
           <span>Dashboard</span>
         </a>
         @if (canAccess('orders:view')) {
           <a routerLink="/order-inbox" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-            <span class="link-icon">🔔</span>
+            <pos-icon name="bell" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Order Inbox</span>
           </a>
         }
         @if (canAccess('pos:walkin_billing')) {
           <a routerLink="/walkin-orders" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-            <span class="link-icon">🧾</span>
+            <pos-icon name="receipt" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Walk-in Order POS</span>
           </a>
         }
         @if (canAccess('orders:view')) {
           <a routerLink="/queue-board" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-            <span class="link-icon">📋</span>
+            <pos-icon name="clipboard" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Queue Management</span>
           </a>
         }
@@ -84,19 +85,19 @@ import { LanguageService } from '../../core/i18n/language.service';
         }
         @if (canAccess('catalog:view')) {
           <a routerLink="/catalogue" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-            <span class="link-icon">📦</span>
+            <pos-icon name="package" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Products</span>
           </a>
         }
         @if (canAccess('inventory:view')) {
           <a routerLink="/inventory" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-            <span class="link-icon">📉</span>
+            <pos-icon name="trending-down" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Inventory Overview</span>
           </a>
         }
         @if (canAccess('orders:view')) {
           <a routerLink="/preorders" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-            <span class="link-icon">📅</span>
+            <pos-icon name="calendar" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Pre-orders</span>
           </a>
         }
@@ -106,25 +107,25 @@ import { LanguageService } from '../../core/i18n/language.service';
         }
         @if (canAccess('capacity:manage')) {
           <a routerLink="/capacity-settings" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-            <span class="link-icon">⚙️</span>
+            <pos-icon name="sliders" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Capacity &amp; Slots</span>
           </a>
         }
         @if (canAccess('delivery:manage')) {
           <a routerLink="/delivery-settings" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-            <span class="link-icon">🛵</span>
+            <pos-icon name="truck" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Delivery Management</span>
           </a>
         }
         @if (canAccess('staff:manage')) {
           <a routerLink="/staff-access" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-            <span class="link-icon">👥</span>
+            <pos-icon name="users" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Staff Management</span>
           </a>
         }
         @if (canAccess('audit:view')) {
           <a routerLink="/audit-logs" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-            <span class="link-icon">🛡️</span>
+            <pos-icon name="shield" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Activity Logs</span>
           </a>
         }
@@ -132,30 +133,30 @@ import { LanguageService } from '../../core/i18n/language.service';
         <div class="nav-section">Store Management</div>
         @if (canAccess('profile:edit')) {
           <a routerLink="/business-profile" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-            <span class="link-icon">🏪</span>
+            <pos-icon name="store" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Shop Profile</span>
           </a>
         }
         @if (canAccess('profile:edit')) {
           <a routerLink="/qr-ordering" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-            <span class="link-icon">📱</span>
+            <pos-icon name="qr" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Shop QR &amp; Ordering</span>
           </a>
         }
         @if (canAccess('analytics:view')) {
           <a routerLink="/analytics" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-            <span class="link-icon">📈</span>
+            <pos-icon name="trending-up" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Business Analytics</span>
           </a>
         }
         @if (canAccess('billing:manage')) {
           <a routerLink="/subscriptions" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-            <span class="link-icon">⭐</span>
+            <pos-icon name="star" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Subscriptions</span>
           </a>
         }
         <a routerLink="/settings" (click)="close.emit()" routerLinkActive="active" class="nav-link">
-          <span class="link-icon">⚙️</span>
+          <pos-icon name="settings" [size]="17" [strokeWidth]="1.9"></pos-icon>
           <span>Settings</span>
         </a>
       </nav>

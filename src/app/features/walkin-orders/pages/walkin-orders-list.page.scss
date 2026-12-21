@@ -65,6 +65,9 @@
 }
 
 .mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: none;
   background: transparent;
   padding: 5px 12px;
@@ -918,6 +921,10 @@
 }
 
 .qpay-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   padding: 7px 4px;
   border-radius: 9px;
   border: 1.5px solid #e2e8f0;
@@ -1599,4 +1606,30 @@
   .receipt-paper.w80 {
     width: 80mm;
   }
+}
+
+/* Professional crisp SVG icon alignment */
+.empty-svg-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #ede9fe;
+  color: #6d28d9;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 10px;
+}
+
+.btn-quick-empty,
+.btn-browse-catalog,
+.btn-hold-inline,
+.cust-tab-btn,
+.btn-wa-receipt,
+.btn-print-receipt,
+.offline-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
 }

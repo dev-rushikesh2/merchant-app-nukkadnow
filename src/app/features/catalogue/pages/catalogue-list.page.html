@@ -27,8 +27,8 @@
         </button>
       } @else {
         <div class="header-btn-group">
-          <button type="button" class="btn-quick-setup" (click)="openQuickSetup()">
-            <span>⚡ Quick Setup (Master List)</span>
+          <button type="button" class="btn-quick-setup" (click)="openQuickSetup()" title="Quick Setup from Master List">
+            <span>⚡ Master List</span>
           </button>
           <button type="button" class="btn-primary-add" (click)="createProduct()">
             <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -214,7 +214,6 @@
             <h3>No products found</h3>
             <p>Quick-seed your store from our Master List in seconds, or add a custom product manually.</p>
             <div class="empty-action-row">
-              <button type="button" class="btn-quick-setup" (click)="openQuickSetup()">⚡ Quick Setup (Master List)</button>
               <button type="button" class="btn-primary-add" (click)="createProduct()">+ Add Product</button>
             </div>
           </div>

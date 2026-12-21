@@ -6,6 +6,7 @@ import { HttpClientAdapter } from '@nukkadnow/api-client';
 import { of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { AudioAlertService } from '../../../core/realtime/audio-alert.service';
+import { MerchantPushNotificationService } from '../../../core/push/push-notification.service';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { AppLanguage } from '../../../core/i18n/translations';
 
@@ -21,6 +22,7 @@ const SETTINGS_STORAGE_KEY = 'nk_merchant_settings_v1';
 })
 export class SettingsListPageComponent implements OnInit {
   private readonly audio = inject(AudioAlertService);
+  readonly pushService = inject(MerchantPushNotificationService);
   private readonly http = inject(HttpClientAdapter);
   private readonly router = inject(Router);
   readonly languageService = inject(LanguageService);
@@ -28,8 +30,9 @@ export class SettingsListPageComponent implements OnInit {
   // Sub-tabs: 'GENERAL' | 'SUBSCRIPTION'
   readonly activeSubTab = signal<'GENERAL' | 'SUBSCRIPTION'>('GENERAL');
 
-  // General Settings Toggles (orderChimeSound synced live with AudioAlertService)
+  // General Settings Toggles (synced live with AudioAlertService & PushService)
   readonly orderChimeSound = signal<boolean>(this.audio.preferences().orderSoundEnabled);
+  readonly otherNotificationSound = signal<boolean>(this.audio.preferences().notificationSoundEnabled);
   readonly whatsappAlerts = signal<boolean>(true);
   readonly dailySummarySms = signal<boolean>(true);
   readonly autoAcceptOrders = signal<boolean>(false);
@@ -51,6 +54,7 @@ export class SettingsListPageComponent implements OnInit {
 
   private loadSavedLocalSettings(): void {
     this.orderChimeSound.set(this.audio.preferences().orderSoundEnabled);
+    this.otherNotificationSound.set(this.audio.preferences().notificationSoundEnabled);
     try {
       const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SETTINGS_STORAGE_KEY) : null;
       if (!raw) return;
@@ -93,14 +97,32 @@ export class SettingsListPageComponent implements OnInit {
 
     if (settingSignal === this.orderChimeSound) {
       this.audio.setOrderSoundEnabled(enabled);
-      this.audio.setNotificationSoundEnabled(enabled);
       if (enabled) {
         this.audio.playOrderReceivedSound(true);
+      }
+    } else if (settingSignal === this.otherNotificationSound) {
+      this.audio.setNotificationSoundEnabled(enabled);
+      if (enabled) {
+        this.audio.playNotificationSound(true);
       }
     }
 
     this.persistLocalSettings();
     this.showToast(`${label} ${enabled ? 'enabled' : 'disabled'}.`);
+  }
+
+  togglePushNotifications(): void {
+    const next = !this.pushService.pushEnabled();
+    this.pushService.setPushEnabled(next);
+    this.showToast(`Background Push Notifications ${next ? 'enabled' : 'disabled'}.`);
+  }
+
+  testOrderSound(): void {
+    this.audio.playOrderReceivedSound(true);
+  }
+
+  testNotificationSound(): void {
+    this.audio.playNotificationSound(true);
   }
 
   saveAll() {

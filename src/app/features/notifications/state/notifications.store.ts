@@ -33,15 +33,17 @@ export class NotificationsStore {
   loadNotifications(): void {
     this.api.fetchList().subscribe((items) => {
       if (!Array.isArray(items) || items.length === 0) return;
-      const mapped: NotificationItem[] = items.map((n: any, idx: number) => ({
-        id: String(n?.id || `notif-${idx}`),
-        title: n?.title || 'Merchant Update',
-        message: n?.message || n?.body || '',
-        category: this.normalizeCategory(n?.category || n?.type),
-        timestamp: n?.timestamp || n?.createdAt || 'Just now',
-        isRead: Boolean(n?.isRead),
-        actionRoute: n?.actionRoute,
-      }));
+      const mapped: NotificationItem[] = items
+        .filter((n: any) => !String(n?.message || n?.body || '').toLowerCase().includes('test push delivered'))
+        .map((n: any, idx: number) => ({
+          id: String(n?.id || `notif-${idx}`),
+          title: n?.title || 'Merchant Update',
+          message: n?.message || n?.body || '',
+          category: this.normalizeCategory(n?.category || n?.type),
+          timestamp: n?.timestamp || n?.createdAt || 'Just now',
+          isRead: Boolean(n?.isRead),
+          actionRoute: n?.actionRoute,
+        }));
       this.notifications.set(mapped);
     });
   }

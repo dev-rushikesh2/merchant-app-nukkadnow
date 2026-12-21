@@ -16,36 +16,18 @@
           </span>
         }
       </div>
-      <h1>Notifications, Audio Chimes & Pilot UAT</h1>
+      <h1>Notifications</h1>
       <p class="subtitle">
-        Configure order alert sounds, monitor capacity warnings, and verify the Nagpur Pilot operational checklist.
+        Live alerts for orders, stock warnings, and store updates.
       </p>
     </div>
 
     <div class="header-actions">
       <button 
         type="button" 
-        class="btn-test-chime" 
-        [class.playing]="isTestingChime()"
-        (click)="testOrderSound()">
-        <span class="btn-icon">{{ isTestingChime() ? '🔔' : '🛎️' }}</span>
-        <span>{{ isTestingChime() ? 'Playing Order Bell...' : 'Test Order Sound' }}</span>
-      </button>
-      <button 
-        type="button" 
         class="btn-secondary" 
-        [class.playing]="isTestingNotifSound()"
-        (click)="testNotificationSound()">
-        <span class="btn-icon">{{ isTestingNotifSound() ? '🔉' : '🔔' }}</span>
-        <span>{{ isTestingNotifSound() ? 'Playing Alert Tone...' : 'Test Notification Sound' }}</span>
-      </button>
-      <button 
-        type="button" 
-        class="btn-secondary" 
-        [disabled]="pushService.isTesting()"
-        (click)="testPushAlert()">
-        <span class="btn-icon">📲</span>
-        <span>{{ pushService.isTesting() ? 'Sending Push...' : 'Test Push Alert' }}</span>
+        (click)="refresh()">
+        ↻ Refresh
       </button>
       <button 
         type="button" 
@@ -53,6 +35,10 @@
         (click)="store.markAllRead()">
         Mark All Read
       </button>
+      <a routerLink="/settings" class="btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
+        <pos-icon name="settings" [size]="14"></pos-icon>
+        <span>Alert Settings</span>
+      </a>
     </div>
   </header>
 
@@ -73,126 +59,46 @@
     </div>
   }
 
-  <div class="grid-2col">
-    <!-- Left: Notifications Feed -->
-    <section class="card notif-feed-card">
-      <div class="card-head">
-        <div class="card-title-group">
-          <h2 class="card-title">Live Notifications</h2>
-          <span class="unread-pill" [class.has-unread]="store.unreadCount() > 0">
-            {{ store.unreadCount() }} Unread
-          </span>
-        </div>
+  <!-- Full-width Notifications Feed (Notifications Only) -->
+  <section class="card notif-feed-card">
+    <div class="card-head">
+      <div class="card-title-group">
+        <h2 class="card-title">Live Notifications</h2>
+        <span class="unread-pill" [class.has-unread]="store.unreadCount() > 0">
+          {{ store.unreadCount() }} Unread
+        </span>
       </div>
-
-      <div class="notif-list">
-        @if (store.notifications().length === 0) {
-          <div class="notif-empty-state">
-            <div class="empty-icon-wrap">🔔</div>
-            <strong class="empty-title">All Caught Up!</strong>
-            <p class="empty-desc">
-              No unread notifications right now. New customer orders, dispatch alerts, and inventory thresholds will sound here in real time.
-            </p>
-          </div>
-        } @else {
-          @for (item of store.notifications(); track item.id) {
-            <div 
-              class="notif-item" 
-              [class.is-unread]="!item.isRead"
-              (click)="store.markRead(item.id); navigateTo(item.actionRoute)">
-              <div class="notif-top">
-                <span class="badge-cat" [ngClass]="getCategoryBadge(item.category)">
-                  {{ item.category.replace('_', ' ') }}
-                </span>
-                <span class="notif-time">{{ item.timestamp }}</span>
-              </div>
-              <span class="notif-title">{{ item.title }}</span>
-              <p class="notif-msg">{{ item.message }}</p>
-              @if (item.actionRoute) {
-                <span class="notif-action-hint">Click to open {{ item.actionRoute }} →</span>
-              }
-            </div>
-          }
-        }
-      </div>
-    </section>
-
-    <!-- Right: Audio Settings & Nagpur Pilot Verification -->
-    <div class="right-stack">
-      <!-- Audio & Alert Preferences Card -->
-      <section class="card">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">Audio & Device Alert Preferences</h2>
-            <p class="card-desc">Designed to cut through high ambient noise across retail counters & kitchens.</p>
-          </div>
-        </div>
-
-        <div class="pref-rows">
-          <div class="pref-row" (click)="store.toggleSound()">
-            <div class="pref-text">
-              <span class="pref-title">Order Received Bell Chime</span>
-              <span class="pref-desc">Plays a loud ascending double-ring bell chime whenever a new customer order arrives.</span>
-            </div>
-            <div class="switch-toggle" [class.checked]="store.preferences().soundChimeEnabled">
-              <span class="switch-thumb"></span>
-            </div>
-          </div>
-
-          <div class="pref-row" (click)="store.toggleOtherNotificationSound()">
-            <div class="pref-text">
-              <span class="pref-title">Other Notifications Sound</span>
-              <span class="pref-desc">Plays a distinct calm two-tone ping for low stock, capacity warnings, payments, and updates.</span>
-            </div>
-            <div class="switch-toggle" [class.checked]="store.preferences().otherNotificationSoundEnabled">
-              <span class="switch-thumb"></span>
-            </div>
-          </div>
-
-          <div class="pref-row" (click)="store.togglePush()">
-            <div class="pref-text">
-              <span class="pref-title">
-                Background Push Notifications
-                @if (pushService.isSubscribed()) {
-                  <span>(Active ✅)</span>
-                } @else if (pushService.permission() === 'denied') {
-                  <span>(Blocked in Settings)</span>
-                }
-              </span>
-              <span class="pref-desc">Receive immediate device alerts even when your phone screen is locked or browser is minimized.</span>
-            </div>
-            <div class="switch-toggle" [class.checked]="store.preferences().pushNotificationsEnabled">
-              <span class="switch-thumb"></span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Nagpur Pilot Launch Checklist Card -->
-      <section class="card pilot-card">
-        <div class="card-head uat-head">
-          <div class="uat-title-box">
-            <h2 class="card-title">Nagpur Pilot Launch UAT Sign-off</h2>
-            <p class="card-desc">Ground-reality readiness checklist verified across 5 pilot stores.</p>
-          </div>
-          <span class="badge-uat">
-            <span class="uat-check">✓</span>
-            100% READY
-          </span>
-        </div>
-
-        <div class="checklist-items">
-          @for (chk of pilotChecklist; track chk.title) {
-            <div class="chk-item">
-              <span class="chk-icon">✅</span>
-              <div class="chk-info">
-                <span class="chk-title">{{ chk.title }}</span>
-                <span class="chk-notes">{{ chk.notes }}</span>
-              </div>
-            </div>
-          }
-        </div>
-      </section>
     </div>
-  </div>
+
+    <div class="notif-list">
+      @if (store.notifications().length === 0) {
+        <div class="notif-empty-state">
+          <div class="empty-icon-wrap" style="color:#6D28D9;"><pos-icon name="bell" [size]="26"></pos-icon></div>
+          <strong class="empty-title">All Caught Up!</strong>
+          <p class="empty-desc">
+            No notifications right now. New customer orders, dispatch alerts, and stock warnings will appear here in real time.
+          </p>
+        </div>
+      } @else {
+        @for (item of store.notifications(); track item.id) {
+          <div 
+            class="notif-item" 
+            [class.is-unread]="!item.isRead"
+            (click)="store.markRead(item.id); navigateTo(item.actionRoute)">
+            <div class="notif-top">
+              <span class="badge-cat" [ngClass]="getCategoryBadge(item.category)">
+                {{ item.category.replace('_', ' ') }}
+              </span>
+              <span class="notif-time">{{ formatTimestamp(item.timestamp) }}</span>
+            </div>
+            <span class="notif-title">{{ item.title }}</span>
+            <p class="notif-msg">{{ item.message }}</p>
+            @if (item.actionRoute) {
+              <span class="notif-action-hint">Click to open {{ item.actionRoute }} →</span>
+            }
+          </div>
+        }
+      }
+    </div>
+  </section>
 </div>

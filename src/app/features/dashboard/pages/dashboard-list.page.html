@@ -31,9 +31,64 @@
       </button>
     </header>
 
-    <!-- 4 Quick Actions Grid -->
+    <!-- Needs Attention Strip (Only shown when real action exists) -->
+    @if (hasUrgentActions()) {
+      <section class="attention-strip" aria-label="Needs attention now">
+        @if (pendingOrdersCount() > 0) {
+          <a routerLink="/order-inbox" class="att-pill red">
+            <pos-icon name="bell" [size]="13"></pos-icon>
+            <span><strong>{{ pendingOrdersCount() }}</strong> Pending Order{{ pendingOrdersCount() > 1 ? 's' : '' }}</span>
+          </a>
+        }
+        @if (lowStockItems().length > 0) {
+          <a routerLink="/inventory" class="att-pill amber">
+            <pos-icon name="alert-triangle" [size]="13"></pos-icon>
+            <span><strong>{{ lowStockItems().length }}</strong> Low Stock</span>
+          </a>
+        }
+        @if (offlineBillsCount() > 0) {
+          <a routerLink="/walkin-orders" class="att-pill purple">
+            <pos-icon name="zap" [size]="13"></pos-icon>
+            <span><strong>{{ offlineBillsCount() }}</strong> Offline Bill{{ offlineBillsCount() > 1 ? 's' : '' }} Pending Sync</span>
+          </a>
+        }
+        @if (activeShift()?.status === 'OPEN') {
+          <a routerLink="/walkin-orders" class="att-pill green">
+            <pos-icon name="briefcase" [size]="13"></pos-icon>
+            <span>Shift Open · Drawer <strong>{{ fmt(expectedDrawerPaise()) }}</strong></span>
+          </a>
+        }
+      </section>
+    }
+
+    <!-- 4 Quick Actions Grid (High-Frequency Daily Shop Actions) -->
     <section class="quick-actions-grid" aria-label="Quick merchant actions">
-      <!-- 1: Add Product -->
+      <!-- 1: Open Counter POS -->
+      <a routerLink="/walkin-orders" class="action-card">
+        <div class="action-icon-box">
+          <svg viewBox="0 0 24 24" class="action-svg purple" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="2" y="4" width="20" height="16" rx="2"/>
+            <line x1="6" y1="9" x2="18" y2="9"/>
+            <line x1="6" y1="14" x2="10" y2="14"/>
+          </svg>
+        </div>
+        <span class="action-label">Open POS</span>
+      </a>
+
+      <!-- 2: Order Inbox -->
+      <a routerLink="/order-inbox" class="action-card">
+        <div class="action-icon-box">
+          <svg viewBox="0 0 24 24" class="action-svg purple" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="16" y1="13" x2="8" y2="13"/>
+            <line x1="16" y1="17" x2="8" y2="17"/>
+          </svg>
+        </div>
+        <span class="action-label">Order Inbox</span>
+      </a>
+
+      <!-- 3: Add Product -->
       <a routerLink="/catalogue" class="action-card">
         <div class="action-icon-box">
           <svg viewBox="0 0 24 24" class="action-svg purple" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -45,7 +100,7 @@
         <span class="action-label">Add Product</span>
       </a>
 
-      <!-- 2: Manage Inventory -->
+      <!-- 4: Manage Inventory -->
       <a routerLink="/inventory" class="action-card">
         <div class="action-icon-box">
           <svg viewBox="0 0 24 24" class="action-svg purple" fill="none" stroke="currentColor" stroke-width="2">
@@ -54,32 +109,7 @@
             <line x1="12" y1="22.08" x2="12" y2="12"/>
           </svg>
         </div>
-        <span class="action-label">Manage Inventory</span>
-      </a>
-
-      <!-- 3: View Orders -->
-      <a routerLink="/order-inbox" class="action-card">
-        <div class="action-icon-box">
-          <svg viewBox="0 0 24 24" class="action-svg purple" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-            <polyline points="14 2 14 8 20 8"/>
-            <line x1="16" y1="13" x2="8" y2="13"/>
-            <line x1="16" y1="17" x2="8" y2="17"/>
-            <line x1="10" y1="9" x2="8" y2="9"/>
-          </svg>
-        </div>
-        <span class="action-label">View Orders</span>
-      </a>
-
-      <!-- 4: Shop Settings -->
-      <a routerLink="/settings" class="action-card">
-        <div class="action-icon-box">
-          <svg viewBox="0 0 24 24" class="action-svg purple" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-          </svg>
-        </div>
-        <span class="action-label">Shop Settings</span>
+        <span class="action-label">Inventory</span>
       </a>
     </section>
 
@@ -130,6 +160,14 @@
           <span class="metric-lbl">vs Yesterday</span>
         </div>
       </div>
+      @if (hasPosBreakdown()) {
+        <div class="payment-split-row">
+          <div class="ps-item"><span><pos-icon name="banknote" [size]="12"></pos-icon> Cash</span><strong>{{ fmt(posPaymentBreakdown().cashPaise) }}</strong></div>
+          <div class="ps-item"><span><pos-icon name="qr" [size]="12"></pos-icon> UPI</span><strong>{{ fmt(posPaymentBreakdown().upiPaise) }}</strong></div>
+          <div class="ps-item"><span><pos-icon name="card" [size]="12"></pos-icon> Card</span><strong>{{ fmt(posPaymentBreakdown().cardPaise) }}</strong></div>
+          <div class="ps-item"><span><pos-icon name="handshake" [size]="12"></pos-icon> Udhaar</span><strong>{{ fmt(posPaymentBreakdown().udhaarPaise) }}</strong></div>
+        </div>
+      }
     </section>
 
     <!-- Recent Orders Section -->
@@ -173,6 +211,91 @@
               <polyline points="9 18 15 12 9 6"/>
             </svg>
           </article>
+        } @empty {
+          <div class="dash-empty-box">
+            <div class="empty-icon-circle"><pos-icon name="shopping-cart" [size]="18"></pos-icon></div>
+            <div class="empty-copy">
+              <strong>No orders yet today</strong>
+              <span>New online and walk-in POS orders will appear here live.</span>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Operational Grid: Low Stock Alerts + Pending Khata Dues -->
+    <section class="ops-split-grid">
+      <!-- Low Stock Alerts -->
+      <div class="dash-panel-card">
+        <div class="panel-header-row">
+          <h2 class="panel-title">Low Stock Alerts</h2>
+          <a routerLink="/inventory" class="panel-link">Manage ›</a>
+        </div>
+        @if (lowStockItems().length > 0) {
+          <div class="mini-list">
+            @for (item of lowStockItems(); track item.id) {
+              <div class="mini-row">
+                <div>
+                  <strong>{{ item.name }}</strong>
+                  <span class="mini-sub">{{ item.category }}</span>
+                </div>
+                <span class="stock-pill" [class.out]="item.stockCount === 0">
+                  {{ item.stockCount === 0 ? 'Out of stock' : item.stockCount + ' left' }}
+                </span>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="dash-empty-box">
+            <div class="empty-icon-circle"><pos-icon [name]="totalProductsCount() === 0 ? 'package' : 'check'" [size]="18"></pos-icon></div>
+            <div class="empty-copy">
+              @if (totalProductsCount() === 0) {
+                <strong>No products yet</strong>
+                <span><a routerLink="/catalogue">Add your first item ›</a></span>
+              } @else {
+                <strong>Inventory looks good</strong>
+                <span>All {{ totalProductsCount() }} products are well stocked.</span>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Pending Khata / Udhaar Snapshot -->
+      <div class="dash-panel-card">
+        <div class="panel-header-row">
+          <h2 class="panel-title">Khata / Udhaar Pending</h2>
+          <a routerLink="/walkin-orders" class="panel-link">Open POS ›</a>
+        </div>
+        @if (topDueKhata().length > 0) {
+          <div class="khata-total-strip">
+            <span>Total Receivable</span>
+            <strong>{{ fmt(totalKhataDuePaise(), true) }}</strong>
+          </div>
+          <div class="mini-list">
+            @for (cust of topDueKhata(); track cust.id) {
+              <div class="mini-row">
+                <div>
+                  <strong>{{ cust.name }}</strong>
+                  <span class="mini-sub">{{ cust.phone || 'No mobile' }}</span>
+                </div>
+                <div class="khata-due-actions">
+                  <strong class="due-txt">{{ fmt(cust.balancePaise, true) }}</strong>
+                  <button type="button" class="btn-wa-mini" (click)="sendKhataReminder(cust)" title="Send WhatsApp Reminder">
+                    <pos-icon name="message" [size]="14"></pos-icon>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="dash-empty-box">
+            <div class="empty-icon-circle amber"><pos-icon name="handshake" [size]="18"></pos-icon></div>
+            <div class="empty-copy">
+              <strong>No pending dues</strong>
+              <span>All customer Udhaar accounts are settled.</span>
+            </div>
+          </div>
         }
       </div>
     </section>
@@ -210,7 +333,11 @@
           </div>
           <div class="insight-text-col">
             <span class="insight-sub">Rating</span>
-            <strong class="insight-val">{{ rating().score }} <span class="rating-count">({{ rating().count }})</span></strong>
+            @if (rating().count > 0) {
+              <strong class="insight-val">{{ rating().score }} <span class="rating-count">({{ rating().count }})</span></strong>
+            } @else {
+              <strong class="insight-val">No reviews yet</strong>
+            }
           </div>
         </div>
       </div>

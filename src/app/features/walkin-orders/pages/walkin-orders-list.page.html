@@ -17,14 +17,16 @@
             class="mode-btn"
             [class.active]="settings().mode === 'retail'"
             (click)="setPosMode('retail')">
-            🛒 Retail
+            <pos-icon name="store" [size]="14"></pos-icon>
+            <span>Retail</span>
           </button>
           <button
             type="button"
             class="mode-btn"
             [class.active]="settings().mode === 'food'"
             (click)="setPosMode('food')">
-            🍽️ Food / KOT
+            <pos-icon name="utensils" [size]="14"></pos-icon>
+            <span>Food / KOT</span>
           </button>
         </div>
         @if (offlineQueue().length > 0) {
@@ -33,7 +35,8 @@
             class="offline-sync-pill"
             [disabled]="isSyncingOffline()"
             (click)="syncOfflineQueue()">
-            ⚡ {{ isSyncingOffline() ? 'Syncing...' : (offlineQueue().length + ' Offline Bill' + (offlineQueue().length > 1 ? 's' : '') + ' • Sync') }}
+            <pos-icon name="zap" [size]="13"></pos-icon>
+            <span>{{ isSyncingOffline() ? 'Syncing...' : (offlineQueue().length + ' Offline Bill' + (offlineQueue().length > 1 ? 's' : '') + ' · Sync') }}</span>
           </button>
         }
       </div>
@@ -44,28 +47,34 @@
 
     <div class="header-actions">
       <button type="button" class="pos-action-btn" (click)="openQuickAdd()" title="Add unlisted item (F6)">
-        ⚡ Quick Add
+        <pos-icon name="zap" [size]="14"></pos-icon>
+        <span>Quick Add</span>
       </button>
       <button type="button" class="pos-action-btn" (click)="heldDrawerOpen.set(true)" title="Held Bills (F4)">
-        ⏸️ Held
+        <pos-icon name="pause" [size]="14"></pos-icon>
+        <span>Held</span>
         @if (heldBills().length > 0) {
           <span class="action-badge">{{ heldBills().length }}</span>
         }
       </button>
       <button type="button" class="pos-action-btn" (click)="openOps('khata')" title="Customer Khata / Udhaar Ledger">
-        📒 Khata
+        <pos-icon name="book" [size]="14"></pos-icon>
+        <span>Khata</span>
       </button>
       <button type="button" class="pos-action-btn" (click)="openOps('returns')" title="Recent Bills & Returns">
-        ↩️ Returns
+        <pos-icon name="rotate-ccw" [size]="14"></pos-icon>
+        <span>Returns</span>
       </button>
       <button type="button" class="pos-action-btn" (click)="openOps('shift')" title="Shift & Cash Drawer Z-Report">
-        💼 Shift
+        <pos-icon name="briefcase" [size]="14"></pos-icon>
+        <span>Shift</span>
       </button>
       <button type="button" class="pos-action-btn icon-only" (click)="settingsOpen.set(true)" title="POS Settings">
-        ⚙️
+        <pos-icon name="settings" [size]="15"></pos-icon>
       </button>
       <a routerLink="/queue-board" class="pos-action-btn kds-btn">
-        🖥️ KDS
+        <pos-icon name="monitor" [size]="14"></pos-icon>
+        <span>KDS</span>
       </a>
     </div>
   </header>
@@ -77,14 +86,16 @@
       class="mobile-view-btn"
       [class.active]="activeMobileView() === 'catalog'"
       (click)="setActiveMobileView('catalog')">
-      🏷️ Items ({{ filteredProducts().length }})
+      <pos-icon name="tag" [size]="14"></pos-icon>
+      <span>Items ({{ filteredProducts().length }})</span>
     </button>
     <button
       type="button"
       class="mobile-view-btn"
       [class.active]="activeMobileView() === 'ticket'"
       (click)="setActiveMobileView('ticket')">
-      🛒 Bill ({{ cartItemsCount() }})
+      <pos-icon name="shopping-cart" [size]="14"></pos-icon>
+      <span>Bill ({{ cartItemsCount() }})</span>
       @if (billCalc().grandTotalPaise > 0) {
         <span class="mobile-ticket-badge">{{ fmt(billCalc().grandTotalPaise) }}</span>
       }
@@ -116,13 +127,11 @@
         </div>
 
         <button type="button" class="btn-scan-barcode" (click)="startVoiceQuickAdd()" [disabled]="isListeningVoice()" title="Voice Quick Add (Hindi / Marathi / English)">
-          <span>{{ isListeningVoice() ? '🔴' : '🎙️' }}</span>
+          <pos-icon name="mic" [size]="17"></pos-icon>
         </button>
 
         <button type="button" class="btn-scan-barcode" (click)="openScanner()" title="Scan Barcode">
-          <svg viewBox="0 0 24 24" class="scan-svg" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14M21 5v14"/>
-          </svg>
+          <pos-icon name="scan" [size]="17"></pos-icon>
           <span class="scan-label">Scan</span>
         </button>
       </div>
@@ -209,7 +218,9 @@
             </button>
           } @empty {
             <div class="no-items-state">
-              <span class="empty-icon">🔍</span>
+              <div class="empty-svg-circle">
+                <pos-icon name="search" [size]="24"></pos-icon>
+              </div>
               <p>{{ searchQuery() ? 'No products match "' + searchQuery() + '"' : 'No products in this category.' }}</p>
               <div class="empty-actions">
                 @if (activeCategory() !== 'All' || searchQuery()) {
@@ -218,7 +229,8 @@
                   </button>
                 }
                 <button type="button" class="btn-quick-empty" (click)="openQuickAdd()">
-                  ⚡ Quick Add Item
+                  <pos-icon name="zap" [size]="14"></pos-icon>
+                  <span>Quick Add Item</span>
                 </button>
               </div>
             </div>
@@ -233,10 +245,12 @@
       <div class="customer-toggle-card">
         <div class="customer-type-tabs">
           <button type="button" class="cust-tab-btn" [class.active]="isGuest()" (click)="isGuest.set(true)">
-            🚶 Guest
+            <pos-icon name="user" [size]="14"></pos-icon>
+            <span>Guest</span>
           </button>
           <button type="button" class="cust-tab-btn" [class.active]="!isGuest()" (click)="isGuest.set(false)">
-            👤 Customer / WhatsApp
+            <pos-icon name="users" [size]="14"></pos-icon>
+            <span>Customer / WhatsApp</span>
           </button>
         </div>
 
@@ -274,7 +288,10 @@
           <h2 class="ticket-title">Bill ({{ cartItemsCount() }})</h2>
           <div class="ticket-hdr-actions">
             @if (cart().length > 0) {
-              <button type="button" class="btn-hold-inline" (click)="holdCurrentBill()">⏸️ Hold</button>
+              <button type="button" class="btn-hold-inline" (click)="holdCurrentBill()">
+                <pos-icon name="pause" [size]="12"></pos-icon>
+                <span>Hold</span>
+              </button>
               <button type="button" class="btn-clear-cart" (click)="clearCart()">Clear</button>
             }
           </div>
@@ -314,10 +331,13 @@
             </div>
           } @empty {
             <div class="empty-ticket-prompt">
-              <div class="empty-basket-icon">🛒</div>
+              <div class="empty-svg-circle">
+                <pos-icon name="shopping-cart" [size]="22"></pos-icon>
+              </div>
               <p>Scan a barcode or tap any item to start billing.</p>
               <button type="button" class="btn-browse-catalog" (click)="openQuickAdd()">
-                ⚡ Quick Add Unlisted Item
+                <pos-icon name="zap" [size]="13"></pos-icon>
+                <span>Quick Add Unlisted Item</span>
               </button>
             </div>
           }
@@ -403,10 +423,18 @@
 
         <!-- Quick Mode Pay Chips -->
         <div class="quick-pay-row">
-          <button type="button" class="qpay-chip" [disabled]="cart().length === 0" (click)="openCheckout('UPI')">📱 UPI QR</button>
-          <button type="button" class="qpay-chip" [disabled]="cart().length === 0" (click)="openCheckout('Cash')">💵 Cash</button>
-          <button type="button" class="qpay-chip" [disabled]="cart().length === 0" (click)="openCheckout('Split')">➗ Split</button>
-          <button type="button" class="qpay-chip" [disabled]="cart().length === 0" (click)="openCheckout('Udhaar')">🤝 Udhaar</button>
+          <button type="button" class="qpay-chip" [disabled]="cart().length === 0" (click)="openCheckout('UPI')">
+            <pos-icon name="qr" [size]="14"></pos-icon><span>UPI QR</span>
+          </button>
+          <button type="button" class="qpay-chip" [disabled]="cart().length === 0" (click)="openCheckout('Cash')">
+            <pos-icon name="banknote" [size]="14"></pos-icon><span>Cash</span>
+          </button>
+          <button type="button" class="qpay-chip" [disabled]="cart().length === 0" (click)="openCheckout('Split')">
+            <pos-icon name="split" [size]="14"></pos-icon><span>Split</span>
+          </button>
+          <button type="button" class="qpay-chip" [disabled]="cart().length === 0" (click)="openCheckout('Udhaar')">
+            <pos-icon name="handshake" [size]="14"></pos-icon><span>Udhaar</span>
+          </button>
         </div>
 
         <button
@@ -830,10 +858,12 @@
 
         <footer class="receipt-footer no-print">
           <button type="button" class="btn-wa-receipt" (click)="shareWhatsApp(rec)">
-            💬 WhatsApp
+            <pos-icon name="message" [size]="14"></pos-icon>
+            <span>WhatsApp</span>
           </button>
           <button type="button" class="btn-print-receipt" (click)="printBluetoothReceipt(rec)" title="Bluetooth ESC/POS or Print">
-            🖨️ Print
+            <pos-icon name="printer" [size]="14"></pos-icon>
+            <span>Print</span>
           </button>
           <button type="button" class="btn-new-order" (click)="closeReceipt()">
             New Bill

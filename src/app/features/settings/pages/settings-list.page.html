@@ -73,14 +73,57 @@
           <!-- Toggle 1: Order Sound Chime -->
           <div class="setting-toggle-row">
             <div class="setting-text">
-              <strong class="setting-title">New Order Sound Chime 🔔</strong>
-              <p class="setting-desc">Plays an audible alert on this device whenever a customer places a live order.</p>
+              <strong class="setting-title">Order Received Bell Chime 🔔</strong>
+              <p class="setting-desc">Plays a loud double-ring bell chime whenever a new customer order arrives.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <button type="button" class="btn-invoices" style="padding:5px 10px;font-size:12px;" (click)="testOrderSound()">Test</button>
+              <label class="switch-wrap">
+                <input 
+                  type="checkbox" 
+                  [checked]="orderChimeSound()" 
+                  (change)="toggleSetting(orderChimeSound, 'Order Bell Chime')" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Toggle 2: Other Notifications Sound -->
+          <div class="setting-toggle-row">
+            <div class="setting-text">
+              <strong class="setting-title">Other Notifications Sound 🔉</strong>
+              <p class="setting-desc">Plays a calm two-tone ping for low stock, capacity warnings, payments, and updates.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <button type="button" class="btn-invoices" style="padding:5px 10px;font-size:12px;" (click)="testNotificationSound()">Test</button>
+              <label class="switch-wrap">
+                <input 
+                  type="checkbox" 
+                  [checked]="otherNotificationSound()" 
+                  (change)="toggleSetting(otherNotificationSound, 'Notification Sound')" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Toggle 3: Background Push Notifications -->
+          <div class="setting-toggle-row">
+            <div class="setting-text">
+              <strong class="setting-title">
+                Background Push Notifications
+                @if (pushService.isSubscribed()) {
+                  <span>(Active ✅)</span>
+                } @else if (pushService.permission() === 'denied') {
+                  <span>(Blocked in Settings)</span>
+                }
+              </strong>
+              <p class="setting-desc">Receive immediate device alerts even when your phone screen is locked or browser is minimized.</p>
             </div>
             <label class="switch-wrap">
               <input 
                 type="checkbox" 
-                [checked]="orderChimeSound()" 
-                (change)="toggleSetting(orderChimeSound, 'Audio Chime')" />
+                [checked]="pushService.pushEnabled()" 
+                (change)="togglePushNotifications()" />
               <span class="switch-slider"></span>
             </label>
           </div>

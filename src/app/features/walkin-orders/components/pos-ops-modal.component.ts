@@ -22,13 +22,14 @@ import {
 } from '../models/pos.models';
 import { PosStorageService } from '../services/pos-storage.service';
 import { buildKhataReminderUrl, buildWhatsAppBillUrl, formatRupees } from '../utils/pos-receipt.utils';
+import { PosIconComponent } from './pos-icon.component';
 
 export type PosOpsTab = 'khata' | 'returns' | 'shift';
 
 @Component({
   selector: 'merchant-pos-ops-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PosIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="ops-backdrop no-print" (click)="close.emit()">
@@ -36,16 +37,19 @@ export type PosOpsTab = 'khata' | 'returns' | 'shift';
         <header class="ops-header">
           <div class="ops-tabs" role="tablist">
             <button type="button" class="ops-tab" [class.active]="activeTab() === 'khata'" (click)="activeTab.set('khata')">
-              📒 Khata
+              <pos-icon name="book" [size]="14"></pos-icon>
+              <span>Khata</span>
               @if (totalKhataDuePaise() > 0) {
                 <span class="tab-pill amber">{{ fmt(totalKhataDuePaise()) }}</span>
               }
             </button>
             <button type="button" class="ops-tab" [class.active]="activeTab() === 'returns'" (click)="activeTab.set('returns')">
-              ↩️ Returns & Bills
+              <pos-icon name="rotate-ccw" [size]="14"></pos-icon>
+              <span>Returns &amp; Bills</span>
             </button>
             <button type="button" class="ops-tab" [class.active]="activeTab() === 'shift'" (click)="activeTab.set('shift')">
-              💼 Shift / Z-Report
+              <pos-icon name="briefcase" [size]="14"></pos-icon>
+              <span>Shift / Z-Report</span>
               @if (activeShift()?.status === 'OPEN') {
                 <span class="tab-pill green">Open</span>
               }

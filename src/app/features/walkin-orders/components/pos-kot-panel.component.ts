@@ -1,6 +1,7 @@
 import { Component, Input, Output, EventEmitter, ChangeDetectionStrategy, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { CartLine, HeldBill } from '../models/pos.models';
+import { PosIconComponent } from './pos-icon.component';
 
 export interface KotStationGroup {
   station: 'Kitchen' | 'Bakery' | 'Beverages' | 'Counter';
@@ -34,12 +35,12 @@ export function classifyKotStation(name: string): KotStationGroup['station'] {
 @Component({
   selector: 'merchant-pos-kot-panel',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, PosIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="kot-panel">
       <div class="kot-top-row">
-        <span class="kot-label">🪑 Floor / Mode:</span>
+        <span class="kot-label"><pos-icon name="grid" [size]="12"></pos-icon> Floor / Mode</span>
         <div class="table-grid">
           @for (tbl of tables; track tbl) {
             <button
@@ -65,7 +66,8 @@ export function classifyKotStation(name: string): KotStationGroup['station'] {
             }
           </div>
           <button type="button" class="btn-kot-send" (click)="dispatchKot.emit(stationGroups())">
-            🧾 Send KOT
+            <pos-icon name="receipt" [size]="13"></pos-icon>
+            <span>Send KOT</span>
           </button>
         </div>
       }

@@ -45,11 +45,12 @@ import {
 } from '../utils/pos-receipt.utils';
 import { PosOpsModalComponent, PosOpsTab } from '../components/pos-ops-modal.component';
 import { KotStationGroup, PosKotPanelComponent } from '../components/pos-kot-panel.component';
+import { PosIconComponent } from '../components/pos-icon.component';
 
 @Component({
   selector: 'merchant-walkin-orders-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, PosOpsModalComponent, PosKotPanelComponent],
+  imports: [CommonModule, FormsModule, RouterLink, PosOpsModalComponent, PosKotPanelComponent, PosIconComponent],
   templateUrl: './walkin-orders-list.page.html',
   styleUrls: ['./walkin-orders-list.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -461,14 +462,7 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
   );
 
   getCategoryBadge(cat: string): string {
-    if (cat === 'All') return 'All';
-    const c = cat.toLowerCase();
-    if (c.includes('veg') || c.includes('fruit') || c.includes('greens')) return `🥦 ${cat}`;
-    if (c.includes('snack') || c.includes('chivda') || c.includes('bakery')) return `🥟 ${cat}`;
-    if (c.includes('dairy') || c.includes('sweet') || c.includes('dessert')) return `🍰 ${cat}`;
-    if (c.includes('grocery') || c.includes('kirana') || c.includes('grain')) return `🌾 ${cat}`;
-    if (c.includes('beverage') || c.includes('tea') || c.includes('coffee')) return `☕ ${cat}`;
-    return `🏷️ ${cat}`;
+    return cat;
   }
 
   setCategory(cat: string): void {
