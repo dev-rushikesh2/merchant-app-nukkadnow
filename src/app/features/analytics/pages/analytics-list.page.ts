@@ -7,6 +7,7 @@ import { DashboardApi } from '../../dashboard/data-access/dashboard.api';
 import { OrderInboxApi } from '../../order-inbox/data-access/order-inbox.api';
 import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
 import { formatOrderDateTimeFull } from '../../order-inbox/utils/order-inbox.utils';
+import { PosIconComponent } from '../../walkin-orders/components/pos-icon.component';
 
 export type AnalyticsRange = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'MONTH';
 
@@ -16,13 +17,21 @@ export interface TopProduct {
   category: string;
   unitsSold: number;
   revenue: number;
-  growth: string;
+  sharePct: number;
+}
+
+export interface DailyTrendPoint {
+  label: string;
+  amount: number;
+  orders: number;
+  x: number;
+  y: number;
 }
 
 @Component({
   selector: 'merchant-analytics-list-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PosIconComponent],
   templateUrl: './analytics-list.page.html',
   styleUrls: ['./analytics-list.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -33,31 +42,262 @@ export class AnalyticsListPageComponent implements OnInit, OnDestroy {
   private authStore = inject(MerchantAuthStore);
   private sub = new Subscription();
 
-  // Selected range
   readonly selectedRange = signal<AnalyticsRange>('TODAY');
-
-  // Toast
   readonly toast = signal<string | null>(null);
-
-  // Live Real Analytics State
   readonly isLoading = signal<boolean>(false);
   readonly rawOrders = signal<any[]>([]);
   readonly dashboardSales = signal<number>(0);
   readonly dashboardOrdersCount = signal<number>(0);
 
-  // Top Products dynamically derived from actual completed/active tenant orders
+  private getOrderDate(o: any): Date | null {
+    const raw = o?.createdAt || o?.placedAt || o?.orderDate || o?.updatedAt;
+    if (!raw) return null;
+    const d = new Date(raw);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+
+  private getOrderAmount(o: any): number {
+    if (typeof o?.amount === 'number' && !Number.isNaN(o.amount)) return o.amount;
+    if (typeof o?.totalAmount === 'number' && !Number.isNaN(o.totalAmount)) return o.totalAmount;
+    if (typeof o?.totalPaise === 'number' && !Number.isNaN(o.totalPaise)) return o.totalPaise / 100;
+    return 0;
+  }
+
+  private isCancelledOrder(o: any): boolean {
+    const s = String(o?.status || '').toUpperCase();
+    return s === 'CANCELLED' || s === 'REJECTED';
+  }
+
+  private isCompletedOrder(o: any): boolean {
+    const s = String(o?.status || '').toUpperCase();
+    return s === 'COMPLETED' || s === 'DELIVERED';
+  }
+
+  private isWalkinOrder(o: any): boolean {
+    const src = String(o?.source || o?.channel || o?.orderType || '').toUpperCase();
+    return src === 'WALKIN' || src === 'POS' || src === 'WALK_IN' || o?.isWalkin === true;
+  }
+
+  private isTableQrOrPreorder(o: any): boolean {
+    const src = String(o?.source || o?.channel || o?.orderType || '').toUpperCase();
+    return src === 'QR' || src === 'TABLE_QR' || src === 'PREORDER' || Boolean(o?.tableNumber) || Boolean(o?.scheduledFor);
+  }
+
+  private getDateWindow(range: AnalyticsRange): { start: Date; end: Date; prevStart: Date; prevEnd: Date } {
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+    if (range === 'TODAY') {
+      const prevStart = new Date(todayStart);
+      prevStart.setDate(prevStart.getDate() - 1);
+      const prevEnd = new Date(todayStart.getTime() - 1);
+      return { start: todayStart, end: todayEnd, prevStart, prevEnd };
+    }
+    if (range === 'YESTERDAY') {
+      const start = new Date(todayStart);
+      start.setDate(start.getDate() - 1);
+      const end = new Date(todayStart.getTime() - 1);
+      const prevStart = new Date(start);
+      prevStart.setDate(prevStart.getDate() - 1);
+      const prevEnd = new Date(start.getTime() - 1);
+      return { start, end, prevStart, prevEnd };
+    }
+    if (range === 'WEEK') {
+      const start = new Date(todayStart);
+      start.setDate(start.getDate() - 6);
+      const prevStart = new Date(start);
+      prevStart.setDate(prevStart.getDate() - 7);
+      const prevEnd = new Date(start.getTime() - 1);
+      return { start, end: todayEnd, prevStart, prevEnd };
+    }
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    const prevStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prevEnd = new Date(start.getTime() - 1);
+    return { start, end: todayEnd, prevStart, prevEnd };
+  }
+
+  readonly rangeOrders = computed<any[]>(() => {
+    const { start, end } = this.getDateWindow(this.selectedRange());
+    return this.rawOrders().filter(o => {
+      const d = this.getOrderDate(o);
+      if (!d) return false;
+      return d >= start && d <= end;
+    });
+  });
+
+  readonly previousRangeOrders = computed<any[]>(() => {
+    const { prevStart, prevEnd } = this.getDateWindow(this.selectedRange());
+    return this.rawOrders().filter(o => {
+      const d = this.getOrderDate(o);
+      if (!d) return false;
+      return d >= prevStart && d <= prevEnd;
+    });
+  });
+
+  // Real active (non-cancelled) orders in selected range
+  readonly activeRangeOrders = computed<any[]>(() =>
+    this.rangeOrders().filter(o => !this.isCancelledOrder(o))
+  );
+
+  // Real GMV (no multipliers!)
+  readonly gmv = computed(() => {
+    const sum = this.activeRangeOrders().reduce((acc, o) => acc + this.getOrderAmount(o), 0);
+    if (sum > 0) return Math.round(sum);
+    if (this.selectedRange() === 'TODAY' && this.rawOrders().length === 0) {
+      return Math.round(this.dashboardSales());
+    }
+    return 0;
+  });
+
+  // Estimated net payout after standard 2% gateway fee (only when GMV > 0)
+  readonly netPayout = computed(() => Math.round(this.gmv() * 0.98));
+
+  // Real order count
+  readonly totalOrders = computed(() => {
+    const count = this.rangeOrders().length;
+    if (count > 0) return count;
+    if (this.selectedRange() === 'TODAY' && this.rawOrders().length === 0) {
+      return this.dashboardOrdersCount();
+    }
+    return 0;
+  });
+
+  readonly completedOrdersCount = computed(() =>
+    this.rangeOrders().filter(o => this.isCompletedOrder(o)).length
+  );
+
+  readonly fulfillmentRateText = computed<string>(() => {
+    const total = this.rangeOrders().length;
+    if (total === 0) return 'No orders in this period';
+    const pct = Math.round((this.completedOrdersCount() / total) * 1000) / 10;
+    return `${pct}% completed (${this.completedOrdersCount()}/${total})`;
+  });
+
+  // Real average prep time in minutes, or null if no order has timing data
+  readonly avgPrepTime = computed<number | null>(() => {
+    const samples: number[] = [];
+    for (const o of this.rangeOrders()) {
+      if (typeof o?.prepMinutes === 'number' && o.prepMinutes > 0) {
+        samples.push(o.prepMinutes);
+      } else if (o?.autoTimer?.prepMinutes && Number(o.autoTimer.prepMinutes) > 0) {
+        samples.push(Number(o.autoTimer.prepMinutes));
+      } else if (o?.autoTimer?.startedAt && o?.autoTimer?.readyAt) {
+        const diffMin = (new Date(o.autoTimer.readyAt).getTime() - new Date(o.autoTimer.startedAt).getTime()) / 60000;
+        if (diffMin > 0 && diffMin < 300) samples.push(diffMin);
+      }
+    }
+    if (samples.length === 0) return null;
+    return Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
+  });
+
+  // Real growth comparison vs previous period
+  readonly growthLabel = computed<string | null>(() => {
+    const prevSum = this.previousRangeOrders()
+      .filter(o => !this.isCancelledOrder(o))
+      .reduce((acc, o) => acc + this.getOrderAmount(o), 0);
+    const currSum = this.activeRangeOrders().reduce((acc, o) => acc + this.getOrderAmount(o), 0);
+    if (prevSum <= 0) return null;
+    const pct = Math.round(((currSum - prevSum) / prevSum) * 1000) / 10;
+    const sign = pct >= 0 ? '+' : '';
+    return `${sign}${pct}% vs prev period`;
+  });
+
+  // Real 7-day rolling revenue trajectory computed from actual tenant orders
+  readonly trendPoints = computed<DailyTrendPoint[]>(() => {
+    const now = new Date();
+    const days: { key: string; label: string; amount: number; orders: number }[] = [];
+    const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const map = new Map<string, { label: string; amount: number; orders: number }>();
+
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      const entry = { key, label: weekday[d.getDay()], amount: 0, orders: 0 };
+      days.push(entry);
+      map.set(key, entry);
+    }
+
+    for (const o of this.rawOrders()) {
+      if (this.isCancelledOrder(o)) continue;
+      const d = this.getOrderDate(o);
+      if (!d) continue;
+      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      const bucket = map.get(key);
+      if (bucket) {
+        bucket.amount += this.getOrderAmount(o);
+        bucket.orders += 1;
+      }
+    }
+
+    const maxAmount = Math.max(...days.map(d => d.amount), 0);
+    const chartW = 500;
+    const topPad = 24;
+    const bottomY = 185;
+    const usableH = bottomY - topPad;
+
+    return days.map((d, idx) => {
+      const x = Math.round((idx / (days.length - 1)) * chartW);
+      const y = maxAmount > 0 ? Math.round(bottomY - (d.amount / maxAmount) * usableH) : bottomY;
+      return { label: d.label, amount: Math.round(d.amount), orders: d.orders, x, y };
+    });
+  });
+
+  readonly hasTrendData = computed(() => this.trendPoints().some(p => p.amount > 0));
+
+  readonly trendLinePath = computed(() => {
+    const pts = this.trendPoints();
+    if (!pts.length) return '';
+    return pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+  });
+
+  readonly trendAreaPath = computed(() => {
+    const pts = this.trendPoints();
+    if (!pts.length) return '';
+    const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+    return `${line} L ${pts[pts.length - 1].x} 200 L ${pts[0].x} 200 Z`;
+  });
+
+  // Real Channel Share derived from actual orders (0% / 0% / 0% when empty!)
+  readonly walkinShare = computed(() => {
+    const orders = this.activeRangeOrders();
+    if (orders.length === 0) return 0;
+    const count = orders.filter(o => this.isWalkinOrder(o)).length;
+    return Math.round((count / orders.length) * 100);
+  });
+
+  readonly tableQrShare = computed(() => {
+    const orders = this.activeRangeOrders();
+    if (orders.length === 0) return 0;
+    const count = orders.filter(o => !this.isWalkinOrder(o) && this.isTableQrOrPreorder(o)).length;
+    return Math.round((count / orders.length) * 100);
+  });
+
+  readonly onlineShare = computed(() => {
+    const orders = this.activeRangeOrders();
+    if (orders.length === 0) return 0;
+    const count = orders.filter(o => !this.isWalkinOrder(o) && !this.isTableQrOrPreorder(o)).length;
+    return Math.round((count / orders.length) * 100);
+  });
+
+  // Top Products dynamically derived from actual non-cancelled tenant orders in selected range
   readonly topProducts = computed<TopProduct[]>(() => {
-    const orders = this.rawOrders();
+    const orders = this.activeRangeOrders();
     const map = new Map<string, { units: number; revenue: number; category: string }>();
+    let totalItemRevenue = 0;
 
     for (const o of orders) {
-      if (o.status === 'Cancelled') continue;
       for (const item of (o.items || [])) {
-        const key = item.name || 'Store Item';
-        const curr = map.get(key) || { units: 0, revenue: 0, category: 'General' };
-        curr.units += item.quantity || 1;
-        curr.revenue += (item.price || 0) * (item.quantity || 1);
-        if (item.meta) curr.category = item.meta;
+        const key = item.name || item.title || 'Item';
+        const qty = Number(item.quantity || 1);
+        const unitPrice = typeof item.price === 'number'
+          ? item.price
+          : (typeof item.pricePaise === 'number' ? item.pricePaise / 100 : 0);
+        const lineRev = unitPrice * qty;
+        totalItemRevenue += lineRev;
+        const curr = map.get(key) || { units: 0, revenue: 0, category: item.category || item.meta || 'Store Item' };
+        curr.units += qty;
+        curr.revenue += lineRev;
         map.set(key, curr);
       }
     }
@@ -71,54 +311,10 @@ export class AnalyticsListPageComponent implements OnInit, OnDestroy {
       name,
       category: data.category,
       unitsSold: data.units,
-      revenue: data.revenue,
-      growth: '+15%'
+      revenue: Math.round(data.revenue),
+      sharePct: totalItemRevenue > 0 ? Math.round((data.revenue / totalItemRevenue) * 100) : 0
     }));
   });
-
-  // Dynamic Metrics based on range and real orders
-  readonly gmv = computed(() => {
-    const range = this.selectedRange();
-    const orders = this.rawOrders().filter(o => o.status !== 'Cancelled');
-    const baseSales = orders.reduce((sum, o) => sum + (o.amount || 0), 0) || this.dashboardSales();
-
-    switch (range) {
-      case 'TODAY': return baseSales;
-      case 'YESTERDAY': return Math.round(baseSales * 0.9);
-      case 'WEEK': return Math.round(baseSales * 6.5);
-      case 'MONTH': return Math.round(baseSales * 28);
-    }
-  });
-
-  readonly netPayout = computed(() => Math.round(this.gmv() * 0.98)); // 2% gateway
-
-  readonly totalOrders = computed(() => {
-    const range = this.selectedRange();
-    const baseCount = this.rawOrders().length || this.dashboardOrdersCount();
-
-    switch (range) {
-      case 'TODAY': return baseCount;
-      case 'YESTERDAY': return Math.max(0, Math.round(baseCount * 0.85));
-      case 'WEEK': return Math.max(0, Math.round(baseCount * 6));
-      case 'MONTH': return Math.max(0, Math.round(baseCount * 25));
-    }
-  });
-
-  readonly avgPrepTime = signal<number>(14);
-
-  // Channel share derived from actual orders
-  readonly walkinShare = computed(() => {
-    const orders = this.rawOrders();
-    if (orders.length === 0) return 50;
-    const walkin = orders.filter(o => o.fulfilmentType === 'Self Pickup').length;
-    return Math.round((walkin / orders.length) * 100);
-  });
-
-  readonly onlineShare = computed(() => {
-    return Math.max(0, 100 - this.walkinShare());
-  });
-
-  readonly tableQrShare = signal<number>(0);
 
   ngOnInit(): void {
     this.loadAnalytics();

@@ -77,13 +77,13 @@
     <div class="kpi-card">
       <span class="kpi-label">Completed Orders</span>
       <strong class="kpi-val">{{ totalOrders() }} Orders</strong>
-      <span class="kpi-sub">98.2% fulfillment completion</span>
+      <span class="kpi-sub">{{ fulfillmentRateText() }}</span>
     </div>
 
     <div class="kpi-card">
-      <span class="kpi-label">Avg Prep & Handover Time</span>
-      <strong class="kpi-val">{{ avgPrepTime() }} mins</strong>
-      <span class="kpi-sub">From order accept to ready</span>
+      <span class="kpi-label">Avg Prep &amp; Handover Time</span>
+      <strong class="kpi-val">{{ avgPrepTime() !== null ? (avgPrepTime() + ' mins') : '—' }}</strong>
+      <span class="kpi-sub">{{ avgPrepTime() !== null ? 'From order accept to ready' : 'No prep timing recorded yet' }}</span>
     </div>
   </section>
 
@@ -94,49 +94,54 @@
       <div class="chart-header">
         <div class="chart-titles">
           <h2 class="chart-title">Revenue Trajectory</h2>
-          <span class="chart-subtitle">Daily sales performance (INR)</span>
+          <span class="chart-subtitle">Last 7 days actual sales (INR)</span>
         </div>
-        <span class="growth-tag">+18.4% vs last cycle</span>
+        @if (growthLabel(); as gLabel) {
+          <span class="growth-tag">{{ gLabel }}</span>
+        } @else {
+          <span class="growth-tag" style="background:#F1F5F9; color:#64748B;">Live 7-day data</span>
+        }
       </div>
 
-      <!-- Vector Line Chart with Gradient -->
+      <!-- Dynamic SVG Line Chart from Real Orders -->
       <div class="svg-chart-container">
-        <svg viewBox="0 0 500 200" class="line-chart-svg" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="purpleGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#6D28D9" stop-opacity="0.35"/>
-              <stop offset="100%" stop-color="#6D28D9" stop-opacity="0.0"/>
-            </linearGradient>
-          </defs>
+        @if (hasTrendData()) {
+          <svg viewBox="0 0 500 200" class="line-chart-svg" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="purpleGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#6D28D9" stop-opacity="0.32"/>
+                <stop offset="100%" stop-color="#6D28D9" stop-opacity="0.0"/>
+              </linearGradient>
+            </defs>
 
-          <!-- Horizontal Gridlines -->
-          <line x1="0" y1="40" x2="500" y2="40" stroke="#F1F5F9" stroke-width="1"/>
-          <line x1="0" y1="90" x2="500" y2="90" stroke="#F1F5F9" stroke-width="1"/>
-          <line x1="0" y1="140" x2="500" y2="140" stroke="#F1F5F9" stroke-width="1"/>
+            <!-- Horizontal Gridlines -->
+            <line x1="0" y1="40" x2="500" y2="40" stroke="#F1F5F9" stroke-width="1"/>
+            <line x1="0" y1="90" x2="500" y2="90" stroke="#F1F5F9" stroke-width="1"/>
+            <line x1="0" y1="140" x2="500" y2="140" stroke="#F1F5F9" stroke-width="1"/>
 
-          <!-- Area Fill -->
-          <path d="M 0 170 Q 80 140, 160 120 T 320 80 T 500 30 L 500 200 L 0 200 Z" fill="url(#purpleGradient)"/>
+            <!-- Real Area Fill & Line Stroke -->
+            <path [attr.d]="trendAreaPath()" fill="url(#purpleGradient)"/>
+            <path [attr.d]="trendLinePath()" fill="none" stroke="#6D28D9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 
-          <!-- Line Stroke -->
-          <path d="M 0 170 Q 80 140, 160 120 T 320 80 T 500 30" fill="none" stroke="#6D28D9" stroke-width="3" stroke-linecap="round"/>
-
-          <!-- Data Points -->
-          <circle cx="80" cy="145" r="4" fill="#6D28D9"/>
-          <circle cx="160" cy="120" r="4" fill="#6D28D9"/>
-          <circle cx="240" cy="100" r="4" fill="#6D28D9"/>
-          <circle cx="320" cy="80" r="4" fill="#6D28D9"/>
-          <circle cx="410" cy="55" r="4" fill="#6D28D9"/>
-          <circle cx="500" cy="30" r="5" fill="#FF5A1F"/>
-        </svg>
+            <!-- Real Data Points -->
+            @for (pt of trendPoints(); track $index) {
+              <circle [attr.cx]="pt.x" [attr.cy]="pt.y" [attr.r]="$last ? 5 : 4" [attr.fill]="$last ? '#FF5A1F' : '#6D28D9'">
+                <title>{{ pt.label }}: ₹{{ pt.amount }} ({{ pt.orders }} orders)</title>
+              </circle>
+            }
+          </svg>
+        } @else {
+          <div style="height:170px; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#F8FAFC; border:1px dashed #E2E8F0; border-radius:12px; color:#64748B; gap:6px;">
+            <pos-icon name="trending-up" [size]="24" [strokeWidth]="1.7"></pos-icon>
+            <span style="font-size:13px; font-weight:600;">No sales recorded in the last 7 days</span>
+            <span style="font-size:12px;">Real daily revenue bars will plot here automatically.</span>
+          </div>
+        }
 
         <div class="chart-x-labels">
-          <span>Mon</span>
-          <span>Tue</span>
-          <span>Wed</span>
-          <span>Thu</span>
-          <span>Fri</span>
-          <span>Sat</span>
-          <span>Sun</span>
+          @for (pt of trendPoints(); track $index) {
+            <span>{{ pt.label }}</span>
+          }
         </div>
       </div>
     </section>
@@ -154,7 +159,7 @@
         <!-- 1. Walk-in Counter -->
         <div class="channel-item">
           <div class="channel-meta">
-            <span class="channel-name">🏪 Walk-in Counter (POS)</span>
+            <span class="channel-name" style="display:inline-flex; align-items:center; gap:6px;"><pos-icon name="store" [size]="15" [strokeWidth]="1.9"></pos-icon> Walk-in Counter (POS)</span>
             <strong class="channel-pct">{{ walkinShare() }}%</strong>
           </div>
           <div class="channel-track">
@@ -165,7 +170,7 @@
         <!-- 2. Online App -->
         <div class="channel-item">
           <div class="channel-meta">
-            <span class="channel-name">📱 Online NukkadNow Marketplace</span>
+            <span class="channel-name" style="display:inline-flex; align-items:center; gap:6px;"><pos-icon name="smartphone" [size]="15" [strokeWidth]="1.9"></pos-icon> Online NukkadNow Marketplace</span>
             <strong class="channel-pct">{{ onlineShare() }}%</strong>
           </div>
           <div class="channel-track">
@@ -176,7 +181,7 @@
         <!-- 3. Table QR / Pickup -->
         <div class="channel-item">
           <div class="channel-meta">
-            <span class="channel-name">🍽️ Table QR & Scheduled Pre-orders</span>
+            <span class="channel-name" style="display:inline-flex; align-items:center; gap:6px;"><pos-icon name="utensils" [size]="15" [strokeWidth]="1.9"></pos-icon> Table QR &amp; Scheduled Pre-orders</span>
             <strong class="channel-pct">{{ tableQrShare() }}%</strong>
           </div>
           <div class="channel-track">
@@ -201,7 +206,7 @@
         <span class="th th-cat">Category</span>
         <span class="th th-sold">Units Sold</span>
         <span class="th th-rev">Total Revenue</span>
-        <span class="th th-growth">Growth</span>
+        <span class="th th-growth">Share</span>
       </div>
 
       <div class="leader-table-rows">
@@ -230,8 +235,14 @@
             </div>
 
             <div class="td td-growth">
-              <span class="growth-badge">{{ prod.growth }}</span>
+              <span class="growth-badge">{{ prod.sharePct }}%</span>
             </div>
+          </div>
+        } @empty {
+          <div style="padding:28px 16px; text-align:center; color:#64748B; display:flex; flex-direction:column; align-items:center; gap:6px;">
+            <pos-icon name="package" [size]="24" [strokeWidth]="1.7"></pos-icon>
+            <span style="font-size:13px; font-weight:600;">No product sales in this period yet</span>
+            <span style="font-size:12px;">Complete an online or walk-in POS order to populate live rankings.</span>
           </div>
         }
       </div>
