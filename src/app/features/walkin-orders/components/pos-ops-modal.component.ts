@@ -21,6 +21,7 @@ import {
   ShiftSession,
 } from '../models/pos.models';
 import { PosStorageService } from '../services/pos-storage.service';
+import { PosKhataApi } from '../data-access/pos-khata.api';
 import { buildKhataReminderUrl, buildWhatsAppBillUrl, formatRupees } from '../utils/pos-receipt.utils';
 import { PosIconComponent } from './pos-icon.component';
 
@@ -79,9 +80,34 @@ export type PosOpsTab = 'khata' | 'returns' | 'shift';
                 placeholder="Search customer name or phone..."
                 [ngModel]="khataSearch()"
                 (ngModelChange)="khataSearch.set($event)" />
+              <button type="button" class="ops-btn" (click)="exportKhataCsv()">
+                Export CSV
+              </button>
               <button type="button" class="ops-btn primary" (click)="showAddCustomer.set(!showAddCustomer())">
                 + Customer
               </button>
+            </div>
+
+            <div class="khata-filter-chips">
+              <button type="button" class="kf-chip" [class.active]="khataFilter() === 'ALL'" (click)="khataFilter.set('ALL')">
+                All ({{ customers().length }})
+              </button>
+              <button type="button" class="kf-chip" [class.active]="khataFilter() === 'DUE'" (click)="khataFilter.set('DUE')">
+                Due ({{ dueCustomersCount() }})
+              </button>
+              <button type="button" class="kf-chip warn" [class.active]="khataFilter() === 'OVER_LIMIT'" (click)="khataFilter.set('OVER_LIMIT')">
+                Over Limit ({{ overLimitCount() }})
+              </button>
+              <button type="button" class="kf-chip" [class.active]="khataFilter() === 'SETTLED'" (click)="khataFilter.set('SETTLED')">
+                Settled
+              </button>
+              @if (khataSyncState() === 'syncing') {
+                <span class="sync-pill">Syncing...</span>
+              } @else if (khataSyncState() === 'offline') {
+                <span class="sync-pill off">Offline Mode</span>
+              } @else if (khataSyncState() === 'synced') {
+                <span class="sync-pill ok">Cloud Synced</span>
+              }
             </div>
 
             @if (showAddCustomer()) {
@@ -103,25 +129,55 @@ export type PosOpsTab = 'khata' | 'returns' | 'shift';
                     </div>
                     <div class="khata-right">
                       <span class="due-amt" [class.clear]="cust.balancePaise <= 0">
-                        {{ cust.balancePaise > 0 ? fmt(cust.balancePaise, true) : 'Settled' }}
+                        {{ cust.balancePaise > 0 ? fmt(cust.balancePaise, true) : (cust.balancePaise < 0 ? ('Adv ' + fmt(-cust.balancePaise, true)) : 'Settled') }}
                       </span>
-                      @if (cust.balancePaise > 0) {
-                        <span class="warn-chip" *ngIf="cust.balancePaise > cust.creditLimitPaise">Over Limit</span>
+                      @if (cust.balancePaise > cust.creditLimitPaise && cust.creditLimitPaise > 0) {
+                        <span class="warn-chip">Over Limit</span>
                       }
                     </div>
                   </div>
 
                   <div class="khata-actions">
+                    <button type="button" class="ops-btn sm primary" (click)="openGiveUdhaar(cust)">
+                      + Udhaar
+                    </button>
                     <button type="button" class="ops-btn sm success" [disabled]="cust.balancePaise <= 0" (click)="openSettle(cust)">
                       ₹ Collect
                     </button>
                     <button type="button" class="ops-btn sm wa" [disabled]="cust.balancePaise <= 0" (click)="sendKhataReminder(cust)">
-                      💬 Remind
+                      <pos-icon name="message" [size]="12"></pos-icon> Remind
+                    </button>
+                    <button type="button" class="ops-btn sm" (click)="openEditCustomer(cust)">
+                      Edit
                     </button>
                     <button type="button" class="ops-btn sm" (click)="toggleCustomerDetail(cust.id)">
                       {{ selectedCustId() === cust.id ? 'Hide History' : 'History' }}
                     </button>
+                    @if (cust.balancePaise <= 0) {
+                      <button type="button" class="ops-btn sm danger" (click)="deleteCustomer(cust)">
+                        Delete
+                      </button>
+                    }
                   </div>
+
+                  @if (udhaarCust()?.id === cust.id) {
+                    <div class="settle-box">
+                      <input type="number" class="ops-input sm" placeholder="Udhaar ₹" [ngModel]="udhaarAmount()" (ngModelChange)="udhaarAmount.set($event)" />
+                      <input type="text" class="ops-input" placeholder="Note (e.g. Grocery items)" [ngModel]="udhaarNote()" (ngModelChange)="udhaarNote.set($event)" />
+                      <button type="button" class="ops-btn primary sm" (click)="confirmGiveUdhaar()">Add Udhaar</button>
+                      <button type="button" class="ops-btn sm" (click)="udhaarCust.set(null)">Cancel</button>
+                    </div>
+                  }
+
+                  @if (editingCust()?.id === cust.id) {
+                    <div class="settle-box">
+                      <input type="text" class="ops-input" placeholder="Name" [ngModel]="editCustName()" (ngModelChange)="editCustName.set($event)" />
+                      <input type="tel" class="ops-input sm" placeholder="Phone" [ngModel]="editCustPhone()" (ngModelChange)="editCustPhone.set($event)" />
+                      <input type="number" class="ops-input sm" placeholder="Limit ₹" [ngModel]="editCustLimit()" (ngModelChange)="editCustLimit.set($event)" />
+                      <button type="button" class="ops-btn primary sm" (click)="saveEditCustomer()">Update</button>
+                      <button type="button" class="ops-btn sm" (click)="editingCust.set(null)">Cancel</button>
+                    </div>
+                  }
 
                   @if (settlingCust()?.id === cust.id) {
                     <div class="settle-box">
@@ -140,9 +196,15 @@ export type PosOpsTab = 'khata' | 'returns' | 'shift';
                     <div class="ledger-history">
                       @for (entry of entriesForCustomer(cust.id); track entry.id) {
                         <div class="ledger-row">
-                          <span>
-                            <em class="ltype" [class.pay]="entry.type === 'PAYMENT'">{{ entry.type }}</em>
-                            {{ entry.note || entry.billRef || '' }}
+                          <span class="ledger-meta-col">
+                            <span>
+                              <em class="ltype" [class.pay]="entry.type !== 'UDHAAR'">{{ entry.type === 'RETURN_CREDIT' ? 'RETURN' : entry.type }}</em>
+                              {{ entry.note || entry.billRef || '' }}
+                              @if (entry.paymentMode) {
+                                <span class="pmode-chip">{{ entry.paymentMode }}</span>
+                              }
+                            </span>
+                            <small class="entry-date">{{ formatEntryDate(entry.createdAt) }}</small>
                           </span>
                           <strong [class.green]="entry.type !== 'UDHAAR'">
                             {{ entry.type === 'UDHAAR' ? '+' : '-' }}{{ fmt(entry.amountPaise, true) }}
@@ -188,14 +250,18 @@ export type PosOpsTab = 'khata' | 'returns' | 'shift';
                     </div>
                   </div>
                   <div class="sale-actions">
-                    <button type="button" class="ops-btn sm" (click)="reprint.emit(sale.receipt)">🖨️ Reprint</button>
-                    <button type="button" class="ops-btn sm wa" (click)="shareSale(sale.receipt)">💬 WhatsApp</button>
+                    <button type="button" class="ops-btn sm" (click)="reprint.emit(sale.receipt)">
+                      <pos-icon name="printer" [size]="12"></pos-icon> Reprint
+                    </button>
+                    <button type="button" class="ops-btn sm wa" (click)="shareSale(sale.receipt)">
+                      <pos-icon name="message" [size]="12"></pos-icon> WhatsApp
+                    </button>
                     <button
                       type="button"
                       class="ops-btn sm danger"
                       [disabled]="sale.refundedPaise >= sale.grandTotalPaise"
                       (click)="openReturn(sale)">
-                      ↩️ Return
+                      <pos-icon name="rotate-ccw" [size]="12"></pos-icon> Return
                     </button>
                   </div>
 
@@ -538,6 +604,53 @@ export type PosOpsTab = 'khata' | 'returns' | 'shift';
       font-size: 13px;
       color: #334155;
     }
+    .khata-filter-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .kf-chip {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      &.active { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+      &.warn.active { background: #dc2626; border-color: #dc2626; color: #fff; }
+    }
+    .sync-pill {
+      margin-left: auto;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #475569;
+      &.ok { background: #dcfce7; color: #166534; }
+      &.off { background: #fef3c7; color: #92400e; }
+    }
+    .ledger-meta-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .entry-date {
+      font-size: 10.5px;
+      color: #94a3b8;
+    }
+    .pmode-chip {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #eef2ff;
+      color: #3730a3;
+      margin-left: 4px;
+    }
     .empty-box {
       padding: 24px 14px;
       text-align: center;
@@ -551,6 +664,7 @@ export type PosOpsTab = 'khata' | 'returns' | 'shift';
 })
 export class PosOpsModalComponent implements OnChanges {
   private readonly storage = inject(PosStorageService);
+  private readonly khataApi = inject(PosKhataApi);
   readonly fmt = formatRupees;
 
   @Input() tenantId = 'default';
@@ -566,6 +680,8 @@ export class PosOpsModalComponent implements OnChanges {
   readonly customers = signal<KhataCustomer[]>([]);
   readonly entries = signal<KhataEntry[]>([]);
   readonly khataSearch = signal('');
+  readonly khataFilter = signal<'ALL' | 'DUE' | 'OVER_LIMIT' | 'SETTLED'>('ALL');
+  readonly khataSyncState = signal<'idle' | 'syncing' | 'synced' | 'offline'>('idle');
   readonly showAddCustomer = signal(false);
   readonly newCustName = signal('');
   readonly newCustPhone = signal('');
@@ -574,6 +690,13 @@ export class PosOpsModalComponent implements OnChanges {
   readonly settlingCust = signal<KhataCustomer | null>(null);
   readonly settleAmount = signal('');
   readonly settleMode = signal<'Cash' | 'UPI' | 'Card'>('Cash');
+  readonly udhaarCust = signal<KhataCustomer | null>(null);
+  readonly udhaarAmount = signal('');
+  readonly udhaarNote = signal('');
+  readonly editingCust = signal<KhataCustomer | null>(null);
+  readonly editCustName = signal('');
+  readonly editCustPhone = signal('');
+  readonly editCustLimit = signal('5000');
 
   // Returns state
   readonly sales = signal<PosSaleRecord[]>([]);
@@ -598,10 +721,21 @@ export class PosOpsModalComponent implements OnChanges {
     this.customers().reduce((s, c) => s + Math.max(0, c.balancePaise), 0)
   );
 
+  readonly dueCustomersCount = computed(() => this.customers().filter((c) => c.balancePaise > 0).length);
+  readonly overLimitCount = computed(() =>
+    this.customers().filter((c) => c.creditLimitPaise > 0 && c.balancePaise > c.creditLimitPaise).length
+  );
+
   readonly filteredCustomers = computed(() => {
     const q = this.khataSearch().toLowerCase().trim();
-    if (!q) return this.customers();
-    return this.customers().filter((c) => c.name.toLowerCase().includes(q) || c.phone.includes(q));
+    const filter = this.khataFilter();
+    return this.customers().filter((c) => {
+      if (filter === 'DUE' && c.balancePaise <= 0) return false;
+      if (filter === 'OVER_LIMIT' && !(c.creditLimitPaise > 0 && c.balancePaise > c.creditLimitPaise)) return false;
+      if (filter === 'SETTLED' && c.balancePaise > 0) return false;
+      if (!q) return true;
+      return c.name.toLowerCase().includes(q) || (c.phone || '').includes(q);
+    });
   });
 
   readonly filteredSales = computed(() => {
@@ -639,6 +773,58 @@ export class PosOpsModalComponent implements OnChanges {
     this.activeShift.set(this.storage.getActiveShift(this.tenantId));
     this.shiftHistory.set(this.storage.getShiftHistory(this.tenantId));
     this.drawerLogs.set(this.storage.getDrawerLogs(this.tenantId));
+    this.syncKhataFromServer();
+  }
+
+  private syncKhataFromServer(): void {
+    this.khataSyncState.set('syncing');
+    this.khataApi.listCustomers().subscribe({
+      next: (res) => {
+        if (!res?.success || !Array.isArray(res.customers)) {
+          this.khataSyncState.set('offline');
+          return;
+        }
+        const remoteCustomers: KhataCustomer[] = res.customers.map((c) => ({
+          id: c.id,
+          name: c.name,
+          phone: c.phone || '',
+          balancePaise: c.balancePaise || 0,
+          creditLimitPaise: c.creditLimitPaise ?? 500000,
+          updatedAt: c.updatedAt,
+        }));
+        const remoteEntries: KhataEntry[] = [];
+        for (const c of res.customers) {
+          for (const e of (c.entries || [])) {
+            remoteEntries.push({
+              id: e.id,
+              customerId: c.id,
+              type: e.type,
+              amountPaise: e.amountPaise,
+              paymentMode: e.paymentMode || undefined,
+              billRef: e.billRef || undefined,
+              note: e.note || undefined,
+              createdAt: e.createdAt,
+            });
+          }
+        }
+        remoteEntries.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        this.customers.set(remoteCustomers);
+        this.entries.set(remoteEntries);
+        this.storage.saveKhataCustomers(this.tenantId, remoteCustomers);
+        this.storage.saveKhataEntries(this.tenantId, remoteEntries);
+        this.khataSyncState.set('synced');
+      },
+      error: () => {
+        this.khataSyncState.set('offline');
+      },
+    });
+  }
+
+  formatEntryDate(iso: string): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
 
   shiftExpected(sh: ShiftSession): number {
@@ -649,12 +835,15 @@ export class PosOpsModalComponent implements OnChanges {
   addKhataCustomer(): void {
     const name = this.newCustName().trim();
     if (!name) return;
+    const phone = this.newCustPhone().trim();
+    const creditLimitPaise = Math.max(0, Math.round((Number(this.newCustLimit()) || 5000) * 100));
+    const localId = `KH-${Date.now()}`;
     const cust: KhataCustomer = {
-      id: `KH-${Date.now()}`,
+      id: localId,
       name,
-      phone: this.newCustPhone().trim(),
+      phone,
       balancePaise: 0,
-      creditLimitPaise: Math.max(0, Math.round((Number(this.newCustLimit()) || 5000) * 100)),
+      creditLimitPaise,
       updatedAt: new Date().toISOString(),
     };
     const next = [cust, ...this.customers()];
@@ -664,6 +853,137 @@ export class PosOpsModalComponent implements OnChanges {
     this.newCustPhone.set('');
     this.showAddCustomer.set(false);
     this.toast.emit(`Added ${name} to Khata`);
+
+    this.khataApi.upsertCustomer({ name, phone, creditLimitPaise }).subscribe({
+      next: (res) => {
+        if (res?.data?.id) {
+          const synced = this.customers().map((c) =>
+            c.id === localId ? { ...c, id: res.data.id, balancePaise: res.data.balancePaise, creditLimitPaise: res.data.creditLimitPaise } : c
+          );
+          this.customers.set(synced);
+          this.storage.saveKhataCustomers(this.tenantId, synced);
+          this.khataSyncState.set('synced');
+        }
+      },
+      error: () => this.khataSyncState.set('offline'),
+    });
+  }
+
+  openGiveUdhaar(cust: KhataCustomer): void {
+    this.settlingCust.set(null);
+    this.editingCust.set(null);
+    this.udhaarCust.set(cust);
+    this.udhaarAmount.set('');
+    this.udhaarNote.set('');
+  }
+
+  confirmGiveUdhaar(): void {
+    const cust = this.udhaarCust();
+    const amtPaise = Math.round((Number(this.udhaarAmount()) || 0) * 100);
+    if (!cust || amtPaise <= 0) return;
+    const note = this.udhaarNote().trim() || 'Manual Udhaar';
+
+    const updatedCustomers = this.customers().map((c) =>
+      c.id === cust.id ? { ...c, balancePaise: c.balancePaise + amtPaise, updatedAt: new Date().toISOString() } : c
+    );
+    this.customers.set(updatedCustomers);
+    this.storage.saveKhataCustomers(this.tenantId, updatedCustomers);
+
+    const entry: KhataEntry = {
+      id: `KE-${Date.now()}`,
+      customerId: cust.id,
+      type: 'UDHAAR',
+      amountPaise: amtPaise,
+      note,
+      createdAt: new Date().toISOString(),
+    };
+    const nextEntries = [entry, ...this.entries()];
+    this.entries.set(nextEntries);
+    this.storage.saveKhataEntries(this.tenantId, nextEntries);
+    this.udhaarCust.set(null);
+    this.toast.emit(`Added ${formatRupees(amtPaise, true)} Udhaar for ${cust.name}`);
+
+    if (!cust.id.startsWith('KH-')) {
+      this.khataApi.recordEntry(cust.id, { type: 'UDHAAR', amountPaise: amtPaise, note }).subscribe({
+        next: () => this.khataSyncState.set('synced'),
+        error: () => this.khataSyncState.set('offline'),
+      });
+    }
+  }
+
+  openEditCustomer(cust: KhataCustomer): void {
+    this.settlingCust.set(null);
+    this.udhaarCust.set(null);
+    this.editingCust.set(cust);
+    this.editCustName.set(cust.name);
+    this.editCustPhone.set(cust.phone || '');
+    this.editCustLimit.set(String((cust.creditLimitPaise || 0) / 100));
+  }
+
+  saveEditCustomer(): void {
+    const cust = this.editingCust();
+    const name = this.editCustName().trim();
+    if (!cust || !name) return;
+    const phone = this.editCustPhone().trim();
+    const creditLimitPaise = Math.max(0, Math.round((Number(this.editCustLimit()) || 0) * 100));
+
+    const updated = this.customers().map((c) =>
+      c.id === cust.id ? { ...c, name, phone, creditLimitPaise, updatedAt: new Date().toISOString() } : c
+    );
+    this.customers.set(updated);
+    this.storage.saveKhataCustomers(this.tenantId, updated);
+    this.editingCust.set(null);
+    this.toast.emit(`Updated ${name}`);
+
+    if (!cust.id.startsWith('KH-')) {
+      this.khataApi.updateCustomer(cust.id, { name, phone, creditLimitPaise }).subscribe({
+        next: () => this.khataSyncState.set('synced'),
+        error: () => this.khataSyncState.set('offline'),
+      });
+    }
+  }
+
+  deleteCustomer(cust: KhataCustomer): void {
+    if (cust.balancePaise > 0) return;
+    const nextCustomers = this.customers().filter((c) => c.id !== cust.id);
+    const nextEntries = this.entries().filter((e) => e.customerId !== cust.id);
+    this.customers.set(nextCustomers);
+    this.entries.set(nextEntries);
+    this.storage.saveKhataCustomers(this.tenantId, nextCustomers);
+    this.storage.saveKhataEntries(this.tenantId, nextEntries);
+    this.toast.emit(`Removed ${cust.name} from Khata`);
+
+    if (!cust.id.startsWith('KH-')) {
+      this.khataApi.deleteCustomer(cust.id).subscribe({
+        next: () => this.khataSyncState.set('synced'),
+        error: () => this.khataSyncState.set('offline'),
+      });
+    }
+  }
+
+  exportKhataCsv(): void {
+    const list = this.customers();
+    if (list.length === 0) {
+      this.toast.emit('No Khata customers to export.');
+      return;
+    }
+    const headers = ['Customer Name', 'Mobile', 'Balance Due (INR)', 'Credit Limit (INR)', 'Last Updated'];
+    const rows = list.map((c) => [
+      `"${(c.name || '').replace(/"/g, '""')}"`,
+      `"${c.phone || ''}"`,
+      (c.balancePaise / 100).toFixed(2),
+      (c.creditLimitPaise / 100).toFixed(2),
+      c.updatedAt || '',
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `khata-ledger-${this.tenantId}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    this.toast.emit('Exported Khata ledger CSV.');
   }
 
   toggleCustomerDetail(id: string): void {
@@ -712,6 +1032,18 @@ export class PosOpsModalComponent implements OnChanges {
 
     this.settlingCust.set(null);
     this.toast.emit(`Collected ${formatRupees(amtPaise, true)} from ${cust.name}`);
+
+    if (!cust.id.startsWith('KH-')) {
+      this.khataApi.recordEntry(cust.id, {
+        type: 'PAYMENT',
+        amountPaise: amtPaise,
+        paymentMode: this.settleMode(),
+        note: `Received via ${this.settleMode()}`,
+      }).subscribe({
+        next: () => this.khataSyncState.set('synced'),
+        error: () => this.khataSyncState.set('offline'),
+      });
+    }
   }
 
   sendKhataReminder(cust: KhataCustomer): void {
@@ -762,8 +1094,20 @@ export class PosOpsModalComponent implements OnChanges {
         this.activeShift.set({ ...sh });
       }
     } else if (this.returnMode() === 'Khata') {
-      this.storage.recordKhataUdhaar(this.tenantId, sale.customerName, sale.customerPhone, -finalAmt, sale.orderId);
+      const updatedCust = this.storage.recordKhataReturnCredit(this.tenantId, sale.customerName, sale.customerPhone, finalAmt, sale.orderId);
       this.customers.set(this.storage.getKhataCustomers(this.tenantId));
+      this.entries.set(this.storage.getKhataEntries(this.tenantId));
+      if (updatedCust && !updatedCust.id.startsWith('KH-')) {
+        this.khataApi.recordEntry(updatedCust.id, {
+          type: 'RETURN_CREDIT',
+          amountPaise: finalAmt,
+          billRef: sale.orderId,
+          note: `Return credit for ${sale.orderId}`,
+        }).subscribe({
+          next: () => this.khataSyncState.set('synced'),
+          error: () => this.khataSyncState.set('offline'),
+        });
+      }
     }
 
     this.returningSale.set(null);

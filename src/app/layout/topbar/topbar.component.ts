@@ -55,8 +55,14 @@ import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
           class="topbar-lang-btn"
           data-no-i18n
           (click)="languageService.cycleLanguage()"
+          style="display:inline-flex; align-items:center; gap:5px;"
           title="Switch App Language (English / हिन्दी / मराठी)">
-          🌐 {{ languageService.getActiveOption().shortLabel }}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="2" y1="12" x2="22" y2="12"/>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+          </svg>
+          <span>{{ languageService.getActiveOption().shortLabel }}</span>
         </button>
 
         <!-- Quick Terminal PIN Switcher (always accessible, even when Staff Mgmt is hidden) -->
@@ -89,14 +95,12 @@ import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
         <!-- Store Avatar / Profile link (Owner only) -->
         @if (!permStore.isStaffMode() || permStore.hasPermission('profile:edit')) {
           <a routerLink="/business-profile" class="store-avatar-link" aria-label="Shop Profile">
-            <div class="store-avatar-circle">
-              <svg width="22" height="22" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-                <path d="M5 14L8 7H28L31 14" fill="#F97316"/>
-                <path d="M9 7H14L13 14H7.5L9 7ZM19.5 7H24.5L25.5 14H20L19.5 7Z" fill="#FFF7ED"/>
-                <path d="M5 14a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0H5Z" fill="#EA580C"/>
-                <rect x="7" y="16" width="22" height="14" rx="2" fill="#FEF3C7" stroke="#D97706" stroke-width="1.4"/>
-                <rect x="10.5" y="19" width="7" height="6" rx="1" fill="#BAE6FD" stroke="#0284C7" stroke-width="1.2"/>
-                <rect x="20" y="19" width="6" height="11" rx="1" fill="#F59E0B" stroke="#B45309" stroke-width="1.2"/>
+            <div class="store-avatar-circle" style="color:#4C1D95;">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 9l1.5-5h15L21 9"/>
+                <path d="M5 9v11h14V9"/>
+                <path d="M9 20v-6h6v6"/>
+                <path d="M3 9h18"/>
               </svg>
             </div>
           </a>

@@ -110,8 +110,30 @@ export class PosStorageService {
     customerPhone: string | undefined,
     amountPaise: number,
     billRef: string
-  ): void {
-    if (amountPaise <= 0) return;
+  ): KhataCustomer | null {
+    return this.recordKhataAdjustment(tenantId, customerName, customerPhone, amountPaise, 'UDHAAR', billRef, `Counter bill ${billRef}`);
+  }
+
+  recordKhataReturnCredit(
+    tenantId: string,
+    customerName: string,
+    customerPhone: string | undefined,
+    amountPaise: number,
+    billRef: string
+  ): KhataCustomer | null {
+    return this.recordKhataAdjustment(tenantId, customerName, customerPhone, Math.abs(amountPaise), 'RETURN_CREDIT', billRef, `Return credit for ${billRef}`);
+  }
+
+  private recordKhataAdjustment(
+    tenantId: string,
+    customerName: string,
+    customerPhone: string | undefined,
+    amountPaise: number,
+    type: 'UDHAAR' | 'PAYMENT' | 'RETURN_CREDIT',
+    billRef: string,
+    note: string
+  ): KhataCustomer | null {
+    if (amountPaise <= 0) return null;
     const cleanPhone = (customerPhone || '').replace(/\D/g, '');
     const cleanName = (customerName || 'Walk-in Customer').trim();
     const customers = this.getKhataCustomers(tenantId);
@@ -135,7 +157,8 @@ export class PosStorageService {
       customers.unshift(customer);
     }
 
-    customer.balancePaise += amountPaise;
+    const delta = type === 'UDHAAR' ? amountPaise : -amountPaise;
+    customer.balancePaise += delta;
     customer.updatedAt = now;
     if (customerPhone && !customer.phone) customer.phone = customerPhone;
     this.saveKhataCustomers(tenantId, customers);
@@ -144,13 +167,14 @@ export class PosStorageService {
     entries.unshift({
       id: `KE-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       customerId: customer.id,
-      type: 'UDHAAR',
+      type,
       amountPaise,
       billRef,
-      note: `Counter bill ${billRef}`,
+      note,
       createdAt: now,
     });
     this.saveKhataEntries(tenantId, entries);
+    return customer;
   }
 
   // --- Phase 4: Recent Sales & Returns ---
