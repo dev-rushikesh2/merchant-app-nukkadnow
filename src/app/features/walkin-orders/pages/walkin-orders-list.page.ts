@@ -33,6 +33,9 @@ import {
 } from '../models/pos.models';
 import { PosAudioService } from '../services/pos-audio.service';
 import { PosStorageService } from '../services/pos-storage.service';
+import { PosCatalogDbService } from '../services/pos-catalog-db.service';
+import { PosEscPosService } from '../services/pos-escpos.service';
+import { PosVoiceService } from '../services/pos-voice.service';
 import {
   buildQrImageUrl,
   buildUpiPaymentUri,
@@ -41,11 +44,12 @@ import {
   formatRupees,
 } from '../utils/pos-receipt.utils';
 import { PosOpsModalComponent, PosOpsTab } from '../components/pos-ops-modal.component';
+import { KotStationGroup, PosKotPanelComponent } from '../components/pos-kot-panel.component';
 
 @Component({
   selector: 'merchant-walkin-orders-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, PosOpsModalComponent],
+  imports: [CommonModule, FormsModule, RouterLink, PosOpsModalComponent, PosKotPanelComponent],
   templateUrl: './walkin-orders-list.page.html',
   styleUrls: ['./walkin-orders-list.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,7 +59,11 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
   private readonly orderApi = inject(OrderInboxApi);
   private readonly audio = inject(PosAudioService);
   private readonly storage = inject(PosStorageService);
+  private readonly catalogDb = inject(PosCatalogDbService);
+  private readonly escPos = inject(PosEscPosService);
+  private readonly voice = inject(PosVoiceService);
   readonly authStore = inject(MerchantAuthStore);
+  readonly isListeningVoice = signal<boolean>(false);
   private sub = new Subscription();
 
   @ViewChild('searchInput') searchInputRef?: ElementRef<HTMLInputElement>;
@@ -285,9 +293,8 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
     }
   }
 
-  // --- Catalog Loading ---
+  // --- Catalog Loading (IndexedDB Instant Mirror + Live Sync) ---
   loadCatalogProducts(): void {
-    this.isLoading.set(true);
     const activeMerchant = this.authStore.activeMerchant();
     if (!activeMerchant) {
       this.products.set([]);
@@ -295,6 +302,20 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const tid = this.tenantId;
+    // Step 1: Hydrate instantly from IndexedDB mirror (< 30ms, works offline)
+    void this.catalogDb.getCachedCatalog(tid).then((cached) => {
+      if (cached && cached.length > 0 && this.products().length === 0) {
+        this.products.set(cached);
+        this.isLoading.set(false);
+      }
+    });
+
+    if (this.products().length === 0) {
+      this.isLoading.set(true);
+    }
+
+    // Step 2: Refresh from live backend & update IndexedDB snapshot
     this.catalogueApi.fetchProducts(activeMerchant.outletId).subscribe({
       next: (data) => {
         const defaultGst = this.settings().defaultGstPercent;
@@ -331,11 +352,16 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
             unitLabel: isLoose ? 'kg' : undefined,
           };
         });
-        this.products.set(mapped);
+        if (mapped.length > 0 || this.products().length === 0) {
+          this.products.set(mapped);
+        }
+        if (mapped.length > 0) {
+          void this.catalogDb.saveCatalogSnapshot(tid, mapped);
+        }
         this.isLoading.set(false);
       },
       error: () => {
-        this.products.set([]);
+        // Keep IndexedDB cached products available when offline!
         this.isLoading.set(false);
       },
     });
@@ -1075,6 +1101,51 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
   shareWhatsApp(receipt: CompletedWalkinReceipt): void {
     const url = buildWhatsAppBillUrl(receipt);
     window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  async printBluetoothReceipt(receipt: CompletedWalkinReceipt): Promise<void> {
+    const result = await this.escPos.printViaBluetooth(receipt, this.settings().printerWidth);
+    if (result.ok) {
+      this.showToast(result.message);
+    } else {
+      this.showToast(result.message);
+      this.printReceipt();
+    }
+  }
+
+  async startVoiceQuickAdd(): Promise<void> {
+    if (this.isListeningVoice()) return;
+    this.isListeningVoice.set(true);
+    this.showToast('Listening... say e.g. "2 kilo aloo" or "ek dudh"');
+    const result = await this.voice.listenAndParse(this.products(), 'en-IN');
+    this.isListeningVoice.set(false);
+    if (result.matchedProduct) {
+      const prod = result.matchedProduct;
+      const primaryVar: PosVariant = prod.variants[0] || {
+        id: prod.id,
+        name: '',
+        pricePaise: prod.pricePaise,
+        mrpPaise: prod.mrpPaise,
+        stockCount: prod.stockCount,
+      };
+      this.addVariantToCart(prod, primaryVar);
+      if (result.quantity !== 1) {
+        const key = `${prod.id}::${primaryVar.id}`;
+        this.cart.update((list) =>
+          list.map((l) => (l.key === key ? { ...l, quantity: result.quantity } : l))
+        );
+      }
+      this.showToast(`🎙️ Added ${result.quantity}x ${prod.name}`);
+    } else {
+      this.audio.playErrorBuzz(this.settings().soundEnabled);
+      this.showToast(result.error || 'Could not match spoken item.');
+    }
+  }
+
+  onDispatchKot(groups: KotStationGroup[]): void {
+    const summary = groups.map((g) => `${g.station} (${g.items.length})`).join(', ');
+    this.audio.playScanBeep(this.settings().soundEnabled);
+    this.showToast(`🧾 KOT sent for ${this.tableLabel()}: ${summary}`);
   }
 
   private showToast(msg: string): void {

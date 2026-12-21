@@ -115,6 +115,10 @@
           }
         </div>
 
+        <button type="button" class="btn-scan-barcode" (click)="startVoiceQuickAdd()" [disabled]="isListeningVoice()" title="Voice Quick Add (Hindi / Marathi / English)">
+          <span>{{ isListeningVoice() ? '🔴' : '🎙️' }}</span>
+        </button>
+
         <button type="button" class="btn-scan-barcode" (click)="openScanner()" title="Scan Barcode">
           <svg viewBox="0 0 24 24" class="scan-svg" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14M21 5v14"/>
@@ -254,17 +258,13 @@
         }
 
         @if (settings().mode === 'food') {
-          <div class="table-chips-row">
-            @for (tbl of ['Takeaway', 'Table 1', 'Table 2', 'Table 3', 'Table 4', 'Parcel']; track tbl) {
-              <button
-                type="button"
-                class="tbl-chip"
-                [class.active]="tableLabel() === tbl"
-                (click)="tableLabel.set(tbl)">
-                {{ tbl }}
-              </button>
-            }
-          </div>
+          <merchant-pos-kot-panel
+            [selectedTable]="tableLabel()"
+            [heldBills]="heldBills()"
+            [cart]="cart()"
+            (selectTable)="tableLabel.set($event)"
+            (dispatchKot)="onDispatchKot($event)">
+          </merchant-pos-kot-panel>
         }
       </div>
 
@@ -832,7 +832,7 @@
           <button type="button" class="btn-wa-receipt" (click)="shareWhatsApp(rec)">
             💬 WhatsApp
           </button>
-          <button type="button" class="btn-print-receipt" (click)="printReceipt()">
+          <button type="button" class="btn-print-receipt" (click)="printBluetoothReceipt(rec)" title="Bluetooth ESC/POS or Print">
             🖨️ Print
           </button>
           <button type="button" class="btn-new-order" (click)="closeReceipt()">
