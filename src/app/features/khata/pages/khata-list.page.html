@@ -1,0 +1,252 @@
+<div class="khata-viewport">
+  @if (toast()) {
+    <aside class="khata-toast" role="alert">
+      <pos-icon name="check" [size]="15" [strokeWidth]="2.4"></pos-icon>
+      <span>{{ toast() }}</span>
+    </aside>
+  }
+
+  <!-- Top Header Bar -->
+  <header class="khata-header">
+    <div class="khata-title-block">
+      <div class="title-line">
+        <h1 class="khata-title">Khata (Udhaar Book)</h1>
+        <span
+          class="sync-badge"
+          [class.ok]="syncState() === 'synced'"
+          [class.off]="syncState() === 'offline'"
+          [class.syncing]="syncState() === 'syncing'">
+          <span class="sync-dot"></span>
+          {{ syncState() === 'synced' ? 'Cloud Synced' : (syncState() === 'syncing' ? 'Syncing...' : 'Offline Mode') }}
+        </span>
+      </div>
+      <p class="khata-subtitle">Track customer credit, record collections, and send WhatsApp reminders.</p>
+    </div>
+
+    <div class="khata-header-actions">
+      <button type="button" class="k-btn outline" (click)="exportCsv()">
+        <pos-icon name="receipt" [size]="15" [strokeWidth]="2"></pos-icon>
+        <span>Export CSV</span>
+      </button>
+      <button type="button" class="k-btn primary" (click)="openAddModal()">
+        <span>+ Add Customer</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Summary KPI Cards -->
+  <section class="kpi-grid" aria-label="Khata summary">
+    <article class="kpi-card amber">
+      <span class="kpi-label">Total Pending Udhaar</span>
+      <strong class="kpi-value">{{ fmt(totalPendingPaise(), true) }}</strong>
+    </article>
+
+    <article class="kpi-card green">
+      <span class="kpi-label">Total Collected Today</span>
+      <strong class="kpi-value">{{ fmt(totalCollectedTodayPaise(), true) }}</strong>
+    </article>
+
+    <article class="kpi-card">
+      <span class="kpi-label">Customers with Due</span>
+      <strong class="kpi-value">{{ dueCount() }}</strong>
+    </article>
+
+    <article class="kpi-card" [class.red]="overLimitCount() > 0">
+      <span class="kpi-label">Over Limit Alerts</span>
+      <strong class="kpi-value">{{ overLimitCount() }}</strong>
+    </article>
+  </section>
+
+  <!-- Full-Width Search Row -->
+  <div class="search-row">
+    <div class="search-box">
+      <pos-icon name="search" [size]="17" [strokeWidth]="2"></pos-icon>
+      <input
+        type="text"
+        class="search-input"
+        placeholder="Search by customer name or phone..."
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)" />
+      @if (searchQuery()) {
+        <button type="button" class="clear-btn" (click)="searchQuery.set('')" aria-label="Clear search">
+          <pos-icon name="x" [size]="15"></pos-icon>
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Filter Chips + Sort Row -->
+  <div class="filters-sort-row">
+    <div class="filter-chips" role="tablist">
+      <button type="button" class="chip" [class.active]="activeFilter() === 'ALL'" (click)="activeFilter.set('ALL')">
+        All ({{ customers().length }})
+      </button>
+      <button type="button" class="chip" [class.active]="activeFilter() === 'DUE'" (click)="activeFilter.set('DUE')">
+        Due ({{ dueCount() }})
+      </button>
+      <button type="button" class="chip warn" [class.active]="activeFilter() === 'OVER_LIMIT'" (click)="activeFilter.set('OVER_LIMIT')">
+        Over Limit ({{ overLimitCount() }})
+      </button>
+      <button type="button" class="chip" [class.active]="activeFilter() === 'SETTLED'" (click)="activeFilter.set('SETTLED')">
+        Settled
+      </button>
+    </div>
+
+    <select
+      class="sort-select"
+      aria-label="Sort customers"
+      [ngModel]="sortBy()"
+      (ngModelChange)="sortBy.set($event)">
+      <option value="HIGHEST_DUE">Highest Due</option>
+      <option value="OLDEST_DUE">Oldest Due</option>
+      <option value="RECENT">Recently Updated</option>
+    </select>
+  </div>
+
+  <!-- Customer Ledger List -->
+  <section class="customer-list" aria-label="Khata customer ledgers">
+    @for (cust of filteredCustomers(); track cust.id) {
+      <article class="customer-card" (click)="openCustomer(cust)">
+        <div class="cust-top">
+          <div class="cust-identity">
+            <div class="cust-avatar">{{ (cust.name || 'C').slice(0, 1).toUpperCase() }}</div>
+            <div class="cust-meta-col">
+              <div class="cust-name-row">
+                <strong class="cust-name">{{ cust.name }}</strong>
+                @if (isOverLimit(cust)) {
+                  <span class="limit-tag over">Over Limit</span>
+                } @else if (isNearLimit(cust)) {
+                  <span class="limit-tag near">Near Limit</span>
+                }
+              </div>
+              <span class="cust-sub">{{ cust.phone || 'No mobile' }} · Limit {{ fmt(cust.creditLimitPaise) }}</span>
+              <span class="cust-time">{{ lastActivityLabel(cust) }}</span>
+            </div>
+          </div>
+
+          <div class="cust-balance-col">
+            <strong
+              class="balance-amt"
+              [class.due]="cust.balancePaise > 0"
+              [class.settled]="cust.balancePaise <= 0">
+              {{ cust.balancePaise > 0 ? (fmt(cust.balancePaise, true) + ' Due') : (cust.balancePaise < 0 ? ('Adv ' + fmt(-cust.balancePaise, true)) : '₹0 Settled') }}
+            </strong>
+            <span class="passbook-hint">Passbook →</span>
+          </div>
+        </div>
+
+        <div class="cust-actions" (click)="$event.stopPropagation()">
+          <button
+            type="button"
+            class="row-btn collect"
+            [disabled]="cust.balancePaise <= 0"
+            (click)="openCollect(cust, $event)">
+            <span>Collect ₹</span>
+          </button>
+          <button
+            type="button"
+            class="row-btn remind"
+            [disabled]="cust.balancePaise <= 0"
+            (click)="sendReminder(cust, $event)">
+            <pos-icon name="message" [size]="14"></pos-icon>
+            <span>Remind</span>
+          </button>
+          <a [routerLink]="['/khata', cust.id]" class="row-btn view">
+            <span>View Ledger</span>
+          </a>
+        </div>
+      </article>
+    } @empty {
+      <div class="empty-khata-card">
+        <div class="empty-icon-wrap">
+          <pos-icon name="book" [size]="30" [strokeWidth]="1.7"></pos-icon>
+        </div>
+        <h3>No Khata customers yet</h3>
+        <p>Any bill paid via <strong>Udhaar</strong> creates a Khata entry automatically! You can also add a regular customer manually.</p>
+        <button type="button" class="k-btn primary" (click)="openAddModal()">+ Add First Customer</button>
+      </div>
+    }
+  </section>
+
+  <!-- Add Customer Modal -->
+  @if (showAddModal()) {
+    <div class="sheet-backdrop" (click)="showAddModal.set(false)">
+      <div class="sheet-card" (click)="$event.stopPropagation()">
+        <header class="sheet-head">
+          <h2>Add Khata Customer</h2>
+          <button type="button" class="sheet-close" (click)="showAddModal.set(false)" aria-label="Close">
+            <pos-icon name="x" [size]="18"></pos-icon>
+          </button>
+        </header>
+
+        <div class="sheet-body">
+          <label class="field">
+            <span>Customer Name *</span>
+            <input type="text" class="k-input" placeholder="e.g. Rajesh Sharma" [ngModel]="newName()" (ngModelChange)="newName.set($event)" />
+          </label>
+          <label class="field">
+            <span>Mobile Number (for WhatsApp reminders)</span>
+            <input type="tel" class="k-input" placeholder="e.g. 9876543210" maxlength="10" [ngModel]="newPhone()" (ngModelChange)="newPhone.set($event)" />
+          </label>
+          <label class="field">
+            <span>Credit Limit (₹)</span>
+            <input type="number" class="k-input" placeholder="5000" [ngModel]="newLimit()" (ngModelChange)="newLimit.set($event)" />
+          </label>
+        </div>
+
+        <footer class="sheet-foot">
+          <button type="button" class="k-btn outline" (click)="showAddModal.set(false)">Cancel</button>
+          <button type="button" class="k-btn primary" [disabled]="!newName().trim()" (click)="saveNewCustomer()">Save Customer</button>
+        </footer>
+      </div>
+    </div>
+  }
+
+  <!-- Fast Collect Payment Bottom Sheet -->
+  @if (collectTarget(); as target) {
+    <div class="sheet-backdrop" (click)="collectTarget.set(null)">
+      <div class="sheet-card" (click)="$event.stopPropagation()">
+        <header class="sheet-head">
+          <div>
+            <h2>Collect Payment</h2>
+            <p class="sheet-sub">{{ target.name }} · Due {{ fmt(target.balancePaise, true) }}</p>
+          </div>
+          <button type="button" class="sheet-close" (click)="collectTarget.set(null)" aria-label="Close">
+            <pos-icon name="x" [size]="18"></pos-icon>
+          </button>
+        </header>
+
+        <div class="sheet-body">
+          <div class="preset-row">
+            <button type="button" class="preset-chip" (click)="setCollectPreset(target.balancePaise / 100)">Full Due</button>
+            <button type="button" class="preset-chip" (click)="setCollectPreset(500)">₹500</button>
+            <button type="button" class="preset-chip" (click)="setCollectPreset(1000)">₹1,000</button>
+          </div>
+
+          <label class="field">
+            <span>Amount Received (₹)</span>
+            <input type="number" class="k-input lg" placeholder="0" [ngModel]="collectAmount()" (ngModelChange)="collectAmount.set($event)" />
+          </label>
+
+          <div class="mode-toggle">
+            <button type="button" class="mode-btn" [class.active]="collectMode() === 'Cash'" (click)="collectMode.set('Cash')">Cash</button>
+            <button type="button" class="mode-btn" [class.active]="collectMode() === 'UPI'" (click)="collectMode.set('UPI')">UPI</button>
+            <button type="button" class="mode-btn" [class.active]="collectMode() === 'Card'" (click)="collectMode.set('Card')">Card</button>
+          </div>
+
+          <label class="field">
+            <span>Note (Optional)</span>
+            <input type="text" class="k-input" placeholder="e.g. Paid via PhonePe" [ngModel]="collectNote()" (ngModelChange)="collectNote.set($event)" />
+          </label>
+        </div>
+
+        <footer class="sheet-foot">
+          <button type="button" class="k-btn outline" (click)="collectTarget.set(null)">Cancel</button>
+          <button type="button" class="k-btn success" [disabled]="!collectAmount() || +collectAmount() <= 0" (click)="confirmCollect()">
+            Record Payment
+          </button>
+        </footer>
+      </div>
+    </div>
+  }
+</div>

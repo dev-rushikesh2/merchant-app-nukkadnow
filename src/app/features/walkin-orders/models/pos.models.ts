@@ -131,6 +131,7 @@ export interface KhataCustomer {
   id: string;
   name: string;
   phone: string;
+  address?: string;
   balancePaise: number; // positive = customer owes shop
   creditLimitPaise: number;
   updatedAt: string;
@@ -145,6 +146,9 @@ export interface KhataEntry {
   billRef?: string;
   note?: string;
   createdAt: string;
+  voided?: boolean;
+  voidReason?: string;
+  voidedAt?: string;
 }
 
 // --- Phase 4: Recent Sales & Returns ---

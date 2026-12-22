@@ -114,6 +114,91 @@ export class PosStorageService {
     return this.recordKhataAdjustment(tenantId, customerName, customerPhone, amountPaise, 'UDHAAR', billRef, `Counter bill ${billRef}`);
   }
 
+  /**
+   * Auto-records every registered customer POS bill in Khata with full date/time:
+   * 1) Always creates a UDHAAR (bill charge) entry for totalPaise
+   * 2) Creates a matching PAYMENT entry for every non-Udhaar leg (Cash / UPI / Card)
+   * Net balance change = unpaid Udhaar portion (₹0 if fully paid).
+   */
+  recordKhataBillTransaction(
+    tenantId: string,
+    customerName: string,
+    customerPhone: string | undefined,
+    customerAddress: string | undefined,
+    billRef: string,
+    totalPaise: number,
+    legs: PaymentLeg[]
+  ): { customer: KhataCustomer; createdEntries: KhataEntry[] } | null {
+    if (totalPaise <= 0) return null;
+    const cleanPhone = (customerPhone || '').replace(/\D/g, '');
+    const cleanName = (customerName || 'Walk-in Customer').trim();
+    const customers = this.getKhataCustomers(tenantId);
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+
+    let customer = customers.find(
+      (c) =>
+        (cleanPhone && c.phone.replace(/\D/g, '') === cleanPhone) ||
+        (!cleanPhone && c.name.toLowerCase() === cleanName.toLowerCase())
+    );
+
+    if (!customer) {
+      customer = {
+        id: `KH-${nowMs}-${Math.floor(Math.random() * 1000)}`,
+        name: cleanName,
+        phone: customerPhone || '',
+        address: customerAddress || '',
+        balancePaise: 0,
+        creditLimitPaise: 500000,
+        updatedAt: now,
+      };
+      customers.unshift(customer);
+    } else if (customerAddress && !customer.address) {
+      customer.address = customerAddress;
+    }
+    if (customerPhone && !customer.phone) customer.phone = customerPhone;
+
+    const entries = this.getKhataEntries(tenantId);
+    const createdEntries: KhataEntry[] = [];
+
+    const billEntry: KhataEntry = {
+      id: `KE-${nowMs}-B`,
+      customerId: customer.id,
+      type: 'UDHAAR',
+      amountPaise: totalPaise,
+      billRef,
+      note: `POS Bill ${billRef}`,
+      createdAt: now,
+    };
+    customer.balancePaise += totalPaise;
+    createdEntries.push(billEntry);
+    entries.unshift(billEntry);
+
+    legs.forEach((leg, idx) => {
+      const amt = Number(leg.amountPaise) || 0;
+      if (leg.mode === 'Udhaar' || amt <= 0) return;
+      const payTs = new Date(nowMs + (idx + 1) * 10).toISOString();
+      const payEntry: KhataEntry = {
+        id: `KE-${nowMs}-P${idx}`,
+        customerId: customer!.id,
+        type: 'PAYMENT',
+        amountPaise: amt,
+        paymentMode: leg.mode === 'Cash' || leg.mode === 'UPI' || leg.mode === 'Card' ? leg.mode : 'Cash',
+        billRef,
+        note: `Paid via ${leg.mode} (${billRef})`,
+        createdAt: payTs,
+      };
+      customer!.balancePaise -= amt;
+      createdEntries.push(payEntry);
+      entries.unshift(payEntry);
+    });
+
+    customer.updatedAt = new Date(nowMs + 50).toISOString();
+    this.saveKhataCustomers(tenantId, customers);
+    this.saveKhataEntries(tenantId, entries);
+    return { customer, createdEntries };
+  }
+
   recordKhataReturnCredit(
     tenantId: string,
     customerName: string,

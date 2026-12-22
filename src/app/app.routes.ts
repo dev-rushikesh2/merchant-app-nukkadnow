@@ -7,6 +7,7 @@ export const routes: Routes = [
   { path: 'dashboard', canActivate: [merchantAuthGuard], loadChildren: () => import('./features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES) },
   { path: 'order-inbox', canActivate: [merchantAuthGuard, merchantPermissionGuard], data: { permission: 'orders:view' }, loadChildren: () => import('./features/order-inbox/order-inbox.routes').then(m => m.ORDER_INBOX_ROUTES) },
   { path: 'walkin-orders', canActivate: [merchantAuthGuard, merchantPermissionGuard], data: { permission: 'pos:walkin_billing' }, loadChildren: () => import('./features/walkin-orders/walkin-orders.routes').then(m => m.WALKIN_ORDERS_ROUTES) },
+  { path: 'khata', canActivate: [merchantAuthGuard, merchantPermissionGuard], data: { permission: 'pos:walkin_billing' }, loadChildren: () => import('./features/khata/khata.routes').then(m => m.KHATA_ROUTES) },
   { path: 'queue-board', canActivate: [merchantAuthGuard, merchantPermissionGuard], data: { permission: 'orders:view' }, loadChildren: () => import('./features/queue-board/queue-board.routes').then(m => m.QUEUE_BOARD_ROUTES) },
   { path: 'catalogue', canActivate: [merchantAuthGuard, merchantPermissionGuard], data: { permission: 'catalog:view' }, loadChildren: () => import('./features/catalogue/catalogue.routes').then(m => m.CATALOGUE_ROUTES) },
   { path: 'variants', canActivate: [merchantAuthGuard, merchantPermissionGuard], data: { permission: 'catalog:view' }, loadChildren: () => import('./features/variants/variants.routes').then(m => m.VARIANTS_ROUTES) },

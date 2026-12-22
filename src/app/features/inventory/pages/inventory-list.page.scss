@@ -306,11 +306,15 @@
 }
 
 .inv-item-row {
-  display: flex;
-  flex-direction: column;
-  padding: 16px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "product stock"
+    "stepper action";
+  align-items: center;
+  padding: 10px 12px;
   border-bottom: 1px solid #F1F5F9;
-  gap: 12px;
+  gap: 8px 10px;
   transition: background 0.2s;
 
   &:last-child {
@@ -321,11 +325,35 @@
     background: #FAF5FF;
   }
 
+  .td-product { grid-area: product; min-width: 0; }
+  .td-stock { grid-area: stock; justify-self: end; }
+  .td-threshold { display: none; }
+  .td-stepper { grid-area: stepper; }
+  .td-action { grid-area: action; justify-self: end; }
+
+  .mob-limit-dot {
+    color: #94A3B8;
+    font-size: 11px;
+  }
+
   @media (min-width: 768px) {
     display: grid;
     grid-template-columns: 2fr 130px 140px 140px 100px;
+    grid-template-areas: none;
     align-items: center;
-    padding: 14px 20px;
+    padding: 12px 20px;
+
+    .td-product,
+    .td-stock,
+    .td-threshold,
+    .td-stepper,
+    .td-action {
+      grid-area: auto;
+      justify-self: auto;
+    }
+
+    .td-threshold { display: block; }
+    .mob-limit-dot { display: none; }
   }
 
   &.low-row {
@@ -351,21 +379,27 @@
 }
 
 .item-title {
-  font-size: 14px;
+  font-size: 13.5px;
+  line-height: 1.25;
   color: #1E1B4B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .item-cat {
-  font-size: 12px;
+  font-size: 11.5px;
   color: #64748B;
+  margin-top: 2px;
 }
 
 .stock-badge {
   display: inline-flex;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
-  padding: 3px 10px;
+  padding: 3px 9px;
   border-radius: 999px;
+  white-space: nowrap;
 
   &.good { background: #ECFDF5; color: #059669; }
   &.low { background: #FFEDD5; color: #C2410C; }

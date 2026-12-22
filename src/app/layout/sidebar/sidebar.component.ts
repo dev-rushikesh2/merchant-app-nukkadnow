@@ -2,6 +2,7 @@ import { Component, ChangeDetectionStrategy, inject, output } from '@angular/cor
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { StaffPermissionStore } from '../../core/permissions/staff-permission.store';
 import { LanguageService } from '../../core/i18n/language.service';
+import { MerchantAuthStore } from '../../core/auth/merchant-auth.store';
 import { PosIconComponent } from '../../features/walkin-orders/components/pos-icon.component';
 
 @Component({
@@ -71,6 +72,10 @@ import { PosIconComponent } from '../../features/walkin-orders/components/pos-ic
           <a routerLink="/walkin-orders" (click)="close.emit()" routerLinkActive="active" class="nav-link">
             <pos-icon name="receipt" [size]="17" [strokeWidth]="1.9"></pos-icon>
             <span>Walk-in Order POS</span>
+          </a>
+          <a routerLink="/khata" (click)="close.emit()" routerLinkActive="active" class="nav-link">
+            <pos-icon name="book" [size]="17" [strokeWidth]="1.9"></pos-icon>
+            <span>Khata (Udhaar)</span>
           </a>
         }
         @if (canAccess('orders:view')) {
@@ -160,6 +165,17 @@ import { PosIconComponent } from '../../features/walkin-orders/components/pos-ic
           <span>Settings</span>
         </a>
       </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="sidebar-logout-btn" (click)="onLogout()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+          <span>Log Out</span>
+        </button>
+      </div>
     </aside>
   `,
   styles: [`
@@ -199,6 +215,35 @@ import { PosIconComponent } from '../../features/walkin-orders/components/pos-ic
         display: none;
         width: 0;
         height: 0;
+      }
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 12px 10px 14px;
+      border-top: 1px solid #E8E5F8;
+      background: #F8F7FF;
+      position: sticky;
+      bottom: 0;
+    }
+
+    .sidebar-logout-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 1px solid #FECACA;
+      border-radius: 10px;
+      background: #FEF2F2;
+      color: #DC2626;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+
+      &:hover {
+        background: #FEE2E2;
       }
     }
 
@@ -432,8 +477,16 @@ import { PosIconComponent } from '../../features/walkin-orders/components/pos-ic
 export class SidebarComponent {
   readonly permStore = inject(StaffPermissionStore);
   readonly languageService = inject(LanguageService);
+  private readonly authStore = inject(MerchantAuthStore);
   close = output<void>();
   switchPin = output<void>();
+
+  onLogout(): void {
+    if (window.confirm('Are you sure you want to log out of NukkadNow Merchant?')) {
+      this.close.emit();
+      this.authStore.logout();
+    }
+  }
 
   canAccess(permission: string): boolean {
     if (!this.permStore.isStaffMode()) return true;

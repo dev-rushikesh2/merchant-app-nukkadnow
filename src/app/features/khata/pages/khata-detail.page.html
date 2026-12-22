@@ -1,0 +1,303 @@
+<div class="passbook-viewport">
+  @if (toast()) {
+    <aside class="khata-toast" role="alert">
+      <pos-icon name="check" [size]="15" [strokeWidth]="2.4"></pos-icon>
+      <span>{{ toast() }}</span>
+    </aside>
+  }
+
+  @if (customer(); as cust) {
+    <!-- Top Header -->
+    <header class="pb-header">
+      <button type="button" class="back-btn" (click)="goBack()">
+        <span>← Khata Book</span>
+      </button>
+
+      <div class="pb-header-actions">
+        <button type="button" class="pb-icon-btn" (click)="exportStatementCsv()" title="Export Statement CSV">
+          <pos-icon name="receipt" [size]="15"></pos-icon>
+          <span>CSV</span>
+        </button>
+        <button type="button" class="pb-icon-btn" (click)="openEditCustomer()" title="Edit customer & limit">
+          <pos-icon name="settings" [size]="15"></pos-icon>
+          <span>Limit</span>
+        </button>
+        <button type="button" class="pb-icon-btn wa" [disabled]="cust.balancePaise <= 0" (click)="sendReminder()">
+          <pos-icon name="message" [size]="15"></pos-icon>
+          <span>Remind</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Customer Balance Hero Card -->
+    <section class="pb-hero">
+      <div class="hero-left">
+        <div class="hero-avatar">{{ (cust.name || 'C').slice(0, 1).toUpperCase() }}</div>
+        <div>
+          <h1 class="hero-name">{{ cust.name }}</h1>
+          <p class="hero-sub">
+            {{ cust.phone || 'No mobile' }} · Credit Limit {{ fmt(cust.creditLimitPaise) }}
+          </p>
+        </div>
+      </div>
+
+      <div class="hero-balance" [class.due]="cust.balancePaise > 0" [class.settled]="cust.balancePaise <= 0">
+        <span class="bal-label">{{ cust.balancePaise > 0 ? 'Pending Due' : (cust.balancePaise < 0 ? 'Advance Credit' : 'Account Status') }}</span>
+        <strong class="bal-amount">
+          {{ cust.balancePaise > 0 ? fmt(cust.balancePaise, true) : (cust.balancePaise < 0 ? fmt(-cust.balancePaise, true) : '₹0 Settled') }}
+        </strong>
+      </div>
+    </section>
+
+    @if (isOverLimit()) {
+      <div class="limit-warning-banner" role="alert">
+        <pos-icon name="alert-triangle" [size]="16" [strokeWidth]="2.1"></pos-icon>
+        <span>This customer has exceeded their credit limit of <strong>{{ fmt(cust.creditLimitPaise) }}</strong>. Collect payment before giving more Udhaar.</span>
+      </div>
+    }
+
+    <!-- Passbook Ledger Table / Cards -->
+    <section class="passbook-section">
+      <div class="pb-sec-head">
+        <h2>Passbook Statement ({{ passbookRows().length }})</h2>
+        <span class="sync-tag" [class.ok]="syncState() === 'synced'">
+          {{ syncState() === 'synced' ? 'Cloud Synced' : (syncState() === 'syncing' ? 'Syncing...' : 'Offline Mode') }}
+        </span>
+      </div>
+
+      <div class="entries-list">
+        @for (row of passbookRows(); track row.id) {
+          <article class="entry-card" [class.voided]="row.voided">
+            <div class="entry-main">
+              <div class="entry-left">
+                <div class="entry-type-row">
+                  <span
+                    class="type-pill"
+                    [class.udhaar]="row.type === 'UDHAAR'"
+                    [class.payment]="row.type === 'PAYMENT'"
+                    [class.ret]="row.type === 'RETURN_CREDIT'">
+                    {{ row.type === 'UDHAAR' ? 'Udhaar Given' : (row.type === 'PAYMENT' ? 'Payment Received' : 'Return Credit') }}
+                  </span>
+                  @if (row.paymentMode) {
+                    <span class="meta-pill">{{ row.paymentMode }}</span>
+                  } @else if (row.billRef) {
+                    <span class="meta-pill">{{ row.billRef }}</span>
+                  }
+                  @if (row.voided) {
+                    <span class="void-pill">Reversed</span>
+                  }
+                </div>
+                <p class="entry-note">{{ row.note || (row.type === 'UDHAAR' ? 'Credit entry' : 'Payment entry') }}</p>
+                <span class="entry-date">{{ formatDateTime(row.createdAt) }}</span>
+                @if (row.voided && row.voidReason) {
+                  <span class="void-reason">Reason: {{ row.voidReason }}</span>
+                }
+              </div>
+
+              <div class="entry-right">
+                <strong
+                  class="entry-amt"
+                  [class.udhaar]="row.type === 'UDHAAR'"
+                  [class.payment]="row.type !== 'UDHAAR'">
+                  {{ row.type === 'UDHAAR' ? '+' : '−' }}{{ fmt(row.amountPaise, true) }}
+                </strong>
+                <span class="running-bal">
+                  Bal: <strong>{{ fmt(row.runningBalancePaise, true) }}</strong>
+                </span>
+                @if (!row.voided) {
+                  <button type="button" class="reverse-link" (click)="openVoidModal(row)">
+                    Reverse
+                  </button>
+                }
+              </div>
+            </div>
+          </article>
+        } @empty {
+          <div class="empty-pb">
+            <pos-icon name="book" [size]="28" [strokeWidth]="1.7"></pos-icon>
+            <p>No transactions yet for {{ cust.name }}. Tap <strong>+ Give Udhaar</strong> or <strong>− Receive Payment</strong> below.</p>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Sticky Bottom Action Bar -->
+    <div class="sticky-action-bar">
+      <button type="button" class="bar-btn udhaar" (click)="openGiveUdhaar()">
+        <span>+ Give Udhaar</span>
+      </button>
+      <button type="button" class="bar-btn payment" (click)="openReceivePayment()">
+        <span>− Receive Payment</span>
+      </button>
+    </div>
+
+    <!-- Give Udhaar Bottom Sheet -->
+    @if (showUdhaarSheet()) {
+      <div class="sheet-backdrop" (click)="showUdhaarSheet.set(false)">
+        <div class="sheet-card" (click)="$event.stopPropagation()">
+          <header class="sheet-head">
+            <div>
+              <h2>Give Udhaar (Credit)</h2>
+              <p class="sheet-sub">{{ cust.name }} · Current Due {{ fmt(cust.balancePaise, true) }}</p>
+            </div>
+            <button type="button" class="sheet-close" (click)="showUdhaarSheet.set(false)">
+              <pos-icon name="x" [size]="18"></pos-icon>
+            </button>
+          </header>
+
+          @if (willExceedLimit()) {
+            <div class="limit-warning-banner compact">
+              <pos-icon name="alert-triangle" [size]="15"></pos-icon>
+              <span>Warning: This exceeds the credit limit of {{ fmt(cust.creditLimitPaise) }}.</span>
+            </div>
+          }
+
+          <div class="sheet-body">
+            <label class="field">
+              <span>Amount (₹)</span>
+              <input type="number" class="k-input lg" placeholder="0" [ngModel]="udhaarAmount()" (ngModelChange)="udhaarAmount.set($event)" />
+            </label>
+            <label class="field">
+              <span>Note / Items Given</span>
+              <input type="text" class="k-input" placeholder="e.g. Monthly groceries, milk" [ngModel]="udhaarNote()" (ngModelChange)="udhaarNote.set($event)" />
+            </label>
+          </div>
+
+          <footer class="sheet-foot">
+            <button type="button" class="k-btn outline" (click)="showUdhaarSheet.set(false)">Cancel</button>
+            <button type="button" class="k-btn danger" [disabled]="!udhaarAmount() || +udhaarAmount() <= 0" (click)="confirmGiveUdhaar()">
+              Add Udhaar
+            </button>
+          </footer>
+        </div>
+      </div>
+    }
+
+    <!-- Receive Payment Bottom Sheet -->
+    @if (showPaymentSheet()) {
+      <div class="sheet-backdrop" (click)="showPaymentSheet.set(false)">
+        <div class="sheet-card" (click)="$event.stopPropagation()">
+          <header class="sheet-head">
+            <div>
+              <h2>Receive Payment</h2>
+              <p class="sheet-sub">{{ cust.name }} · Current Due {{ fmt(cust.balancePaise, true) }}</p>
+            </div>
+            <button type="button" class="sheet-close" (click)="showPaymentSheet.set(false)">
+              <pos-icon name="x" [size]="18"></pos-icon>
+            </button>
+          </header>
+
+          <div class="sheet-body">
+            <div class="preset-row">
+              @if (cust.balancePaise > 0) {
+                <button type="button" class="preset-chip" (click)="setPayPreset(cust.balancePaise / 100)">Full Due</button>
+              }
+              <button type="button" class="preset-chip" (click)="setPayPreset(500)">₹500</button>
+              <button type="button" class="preset-chip" (click)="setPayPreset(1000)">₹1,000</button>
+            </div>
+
+            <label class="field">
+              <span>Amount Received (₹)</span>
+              <input type="number" class="k-input lg" placeholder="0" [ngModel]="payAmount()" (ngModelChange)="payAmount.set($event)" />
+            </label>
+
+            <div class="mode-toggle">
+              <button type="button" class="mode-btn" [class.active]="payMode() === 'Cash'" (click)="payMode.set('Cash')">Cash</button>
+              <button type="button" class="mode-btn" [class.active]="payMode() === 'UPI'" (click)="payMode.set('UPI')">UPI</button>
+              <button type="button" class="mode-btn" [class.active]="payMode() === 'Card'" (click)="payMode.set('Card')">Card</button>
+            </div>
+
+            <label class="field">
+              <span>Note (Optional)</span>
+              <input type="text" class="k-input" placeholder="e.g. Paid at counter" [ngModel]="payNote()" (ngModelChange)="payNote.set($event)" />
+            </label>
+          </div>
+
+          <footer class="sheet-foot">
+            <button type="button" class="k-btn outline" (click)="showPaymentSheet.set(false)">Cancel</button>
+            <button type="button" class="k-btn success" [disabled]="!payAmount() || +payAmount() <= 0" (click)="confirmReceivePayment()">
+              Save Payment
+            </button>
+          </footer>
+        </div>
+      </div>
+    }
+
+    <!-- Edit Customer & Credit Limit Sheet -->
+    @if (showEditSheet()) {
+      <div class="sheet-backdrop" (click)="showEditSheet.set(false)">
+        <div class="sheet-card" (click)="$event.stopPropagation()">
+          <header class="sheet-head">
+            <h2>Edit Customer &amp; Limit</h2>
+            <button type="button" class="sheet-close" (click)="showEditSheet.set(false)">
+              <pos-icon name="x" [size]="18"></pos-icon>
+            </button>
+          </header>
+
+          <div class="sheet-body">
+            <label class="field">
+              <span>Customer Name</span>
+              <input type="text" class="k-input" [ngModel]="editName()" (ngModelChange)="editName.set($event)" />
+            </label>
+            <label class="field">
+              <span>Mobile Number</span>
+              <input type="tel" class="k-input" maxlength="10" [ngModel]="editPhone()" (ngModelChange)="editPhone.set($event)" />
+            </label>
+            <label class="field">
+              <span>Credit Limit (₹)</span>
+              <input type="number" class="k-input" [ngModel]="editLimit()" (ngModelChange)="editLimit.set($event)" />
+            </label>
+          </div>
+
+          <footer class="sheet-foot">
+            <button type="button" class="k-btn outline" (click)="showEditSheet.set(false)">Cancel</button>
+            <button type="button" class="k-btn primary" [disabled]="!editName().trim()" (click)="saveEditCustomer()">Save Changes</button>
+          </footer>
+        </div>
+      </div>
+    }
+
+    <!-- Reverse / Void Entry Confirmation Modal -->
+    @if (voidTarget(); as vt) {
+      <div class="sheet-backdrop" (click)="voidTarget.set(null)">
+        <div class="sheet-card" (click)="$event.stopPropagation()">
+          <header class="sheet-head">
+            <div>
+              <h2>Reverse Ledger Entry</h2>
+              <p class="sheet-sub">Entries are never silently deleted — marked as Reversed for audit safety.</p>
+            </div>
+            <button type="button" class="sheet-close" (click)="voidTarget.set(null)">
+              <pos-icon name="x" [size]="18"></pos-icon>
+            </button>
+          </header>
+
+          <div class="sheet-body">
+            <div class="void-summary">
+              <span>{{ vt.type === 'UDHAAR' ? 'Udhaar Given' : 'Payment Received' }}</span>
+              <strong>{{ fmt(vt.amountPaise, true) }}</strong>
+            </div>
+
+            <label class="field">
+              <span>Reason for Reversal *</span>
+              <input type="text" class="k-input" placeholder="e.g. Entered wrong amount by mistake" [ngModel]="voidReason()" (ngModelChange)="voidReason.set($event)" />
+            </label>
+          </div>
+
+          <footer class="sheet-foot">
+            <button type="button" class="k-btn outline" (click)="voidTarget.set(null)">Cancel</button>
+            <button type="button" class="k-btn danger" [disabled]="!voidReason().trim()" (click)="confirmVoidEntry()">
+              Confirm Reversal
+            </button>
+          </footer>
+        </div>
+      </div>
+    }
+  } @else {
+    <div class="empty-pb">
+      <pos-icon name="book" [size]="32"></pos-icon>
+      <h2>Customer Not Found</h2>
+      <p>This Khata customer may have been removed or belongs to another outlet.</p>
+      <a routerLink="/khata" class="k-btn primary">Back to Khata Book</a>
+    </div>
+  }
+</div>

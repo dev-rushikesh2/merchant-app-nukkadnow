@@ -25,7 +25,7 @@ import { PosKhataApi } from '../data-access/pos-khata.api';
 import { buildKhataReminderUrl, buildWhatsAppBillUrl, formatRupees } from '../utils/pos-receipt.utils';
 import { PosIconComponent } from './pos-icon.component';
 
-export type PosOpsTab = 'khata' | 'returns' | 'shift';
+export type PosOpsTab = 'returns' | 'shift';
 
 @Component({
   selector: 'merchant-pos-ops-modal',
@@ -37,13 +37,6 @@ export type PosOpsTab = 'khata' | 'returns' | 'shift';
       <div class="ops-dialog" (click)="$event.stopPropagation()">
         <header class="ops-header">
           <div class="ops-tabs" role="tablist">
-            <button type="button" class="ops-tab" [class.active]="activeTab() === 'khata'" (click)="activeTab.set('khata')">
-              <pos-icon name="book" [size]="14"></pos-icon>
-              <span>Khata</span>
-              @if (totalKhataDuePaise() > 0) {
-                <span class="tab-pill amber">{{ fmt(totalKhataDuePaise()) }}</span>
-              }
-            </button>
             <button type="button" class="ops-tab" [class.active]="activeTab() === 'returns'" (click)="activeTab.set('returns')">
               <pos-icon name="rotate-ccw" [size]="14"></pos-icon>
               <span>Returns &amp; Bills</span>
@@ -60,169 +53,7 @@ export type PosOpsTab = 'khata' | 'returns' | 'shift';
         </header>
 
         <div class="ops-body">
-          <!-- ==================== TAB 1: KHATA / UDHAAR ==================== -->
-          @if (activeTab() === 'khata') {
-            <div class="ops-summary-row">
-              <div class="sum-card amber">
-                <span>Total Pending Udhaar</span>
-                <strong>{{ fmt(totalKhataDuePaise(), true) }}</strong>
-              </div>
-              <div class="sum-card">
-                <span>Khata Customers</span>
-                <strong>{{ customers().length }}</strong>
-              </div>
-            </div>
-
-            <div class="ops-toolbar">
-              <input
-                type="text"
-                class="ops-input"
-                placeholder="Search customer name or phone..."
-                [ngModel]="khataSearch()"
-                (ngModelChange)="khataSearch.set($event)" />
-              <button type="button" class="ops-btn" (click)="exportKhataCsv()">
-                Export CSV
-              </button>
-              <button type="button" class="ops-btn primary" (click)="showAddCustomer.set(!showAddCustomer())">
-                + Customer
-              </button>
-            </div>
-
-            <div class="khata-filter-chips">
-              <button type="button" class="kf-chip" [class.active]="khataFilter() === 'ALL'" (click)="khataFilter.set('ALL')">
-                All ({{ customers().length }})
-              </button>
-              <button type="button" class="kf-chip" [class.active]="khataFilter() === 'DUE'" (click)="khataFilter.set('DUE')">
-                Due ({{ dueCustomersCount() }})
-              </button>
-              <button type="button" class="kf-chip warn" [class.active]="khataFilter() === 'OVER_LIMIT'" (click)="khataFilter.set('OVER_LIMIT')">
-                Over Limit ({{ overLimitCount() }})
-              </button>
-              <button type="button" class="kf-chip" [class.active]="khataFilter() === 'SETTLED'" (click)="khataFilter.set('SETTLED')">
-                Settled
-              </button>
-              @if (khataSyncState() === 'syncing') {
-                <span class="sync-pill">Syncing...</span>
-              } @else if (khataSyncState() === 'offline') {
-                <span class="sync-pill off">Offline Mode</span>
-              } @else if (khataSyncState() === 'synced') {
-                <span class="sync-pill ok">Cloud Synced</span>
-              }
-            </div>
-
-            @if (showAddCustomer()) {
-              <div class="ops-inline-form">
-                <input type="text" class="ops-input" placeholder="Name *" [ngModel]="newCustName()" (ngModelChange)="newCustName.set($event)" />
-                <input type="tel" class="ops-input" placeholder="Mobile" [ngModel]="newCustPhone()" (ngModelChange)="newCustPhone.set($event)" />
-                <input type="number" class="ops-input sm" placeholder="Limit ₹" [ngModel]="newCustLimit()" (ngModelChange)="newCustLimit.set($event)" />
-                <button type="button" class="ops-btn primary" (click)="addKhataCustomer()">Save</button>
-              </div>
-            }
-
-            <div class="ops-list">
-              @for (cust of filteredCustomers(); track cust.id) {
-                <div class="khata-card">
-                  <div class="khata-top" (click)="toggleCustomerDetail(cust.id)">
-                    <div>
-                      <strong>{{ cust.name }}</strong>
-                      <div class="meta">{{ cust.phone || 'No mobile' }} · Limit {{ fmt(cust.creditLimitPaise) }}</div>
-                    </div>
-                    <div class="khata-right">
-                      <span class="due-amt" [class.clear]="cust.balancePaise <= 0">
-                        {{ cust.balancePaise > 0 ? fmt(cust.balancePaise, true) : (cust.balancePaise < 0 ? ('Adv ' + fmt(-cust.balancePaise, true)) : 'Settled') }}
-                      </span>
-                      @if (cust.balancePaise > cust.creditLimitPaise && cust.creditLimitPaise > 0) {
-                        <span class="warn-chip">Over Limit</span>
-                      }
-                    </div>
-                  </div>
-
-                  <div class="khata-actions">
-                    <button type="button" class="ops-btn sm primary" (click)="openGiveUdhaar(cust)">
-                      + Udhaar
-                    </button>
-                    <button type="button" class="ops-btn sm success" [disabled]="cust.balancePaise <= 0" (click)="openSettle(cust)">
-                      ₹ Collect
-                    </button>
-                    <button type="button" class="ops-btn sm wa" [disabled]="cust.balancePaise <= 0" (click)="sendKhataReminder(cust)">
-                      <pos-icon name="message" [size]="12"></pos-icon> Remind
-                    </button>
-                    <button type="button" class="ops-btn sm" (click)="openEditCustomer(cust)">
-                      Edit
-                    </button>
-                    <button type="button" class="ops-btn sm" (click)="toggleCustomerDetail(cust.id)">
-                      {{ selectedCustId() === cust.id ? 'Hide History' : 'History' }}
-                    </button>
-                    @if (cust.balancePaise <= 0) {
-                      <button type="button" class="ops-btn sm danger" (click)="deleteCustomer(cust)">
-                        Delete
-                      </button>
-                    }
-                  </div>
-
-                  @if (udhaarCust()?.id === cust.id) {
-                    <div class="settle-box">
-                      <input type="number" class="ops-input sm" placeholder="Udhaar ₹" [ngModel]="udhaarAmount()" (ngModelChange)="udhaarAmount.set($event)" />
-                      <input type="text" class="ops-input" placeholder="Note (e.g. Grocery items)" [ngModel]="udhaarNote()" (ngModelChange)="udhaarNote.set($event)" />
-                      <button type="button" class="ops-btn primary sm" (click)="confirmGiveUdhaar()">Add Udhaar</button>
-                      <button type="button" class="ops-btn sm" (click)="udhaarCust.set(null)">Cancel</button>
-                    </div>
-                  }
-
-                  @if (editingCust()?.id === cust.id) {
-                    <div class="settle-box">
-                      <input type="text" class="ops-input" placeholder="Name" [ngModel]="editCustName()" (ngModelChange)="editCustName.set($event)" />
-                      <input type="tel" class="ops-input sm" placeholder="Phone" [ngModel]="editCustPhone()" (ngModelChange)="editCustPhone.set($event)" />
-                      <input type="number" class="ops-input sm" placeholder="Limit ₹" [ngModel]="editCustLimit()" (ngModelChange)="editCustLimit.set($event)" />
-                      <button type="button" class="ops-btn primary sm" (click)="saveEditCustomer()">Update</button>
-                      <button type="button" class="ops-btn sm" (click)="editingCust.set(null)">Cancel</button>
-                    </div>
-                  }
-
-                  @if (settlingCust()?.id === cust.id) {
-                    <div class="settle-box">
-                      <input type="number" class="ops-input" placeholder="Amount ₹" [ngModel]="settleAmount()" (ngModelChange)="settleAmount.set($event)" />
-                      <select class="ops-input sm" [ngModel]="settleMode()" (ngModelChange)="settleMode.set($event)">
-                        <option value="Cash">Cash</option>
-                        <option value="UPI">UPI</option>
-                        <option value="Card">Card</option>
-                      </select>
-                      <button type="button" class="ops-btn primary sm" (click)="confirmSettle()">Record</button>
-                      <button type="button" class="ops-btn sm" (click)="settlingCust.set(null)">Cancel</button>
-                    </div>
-                  }
-
-                  @if (selectedCustId() === cust.id) {
-                    <div class="ledger-history">
-                      @for (entry of entriesForCustomer(cust.id); track entry.id) {
-                        <div class="ledger-row">
-                          <span class="ledger-meta-col">
-                            <span>
-                              <em class="ltype" [class.pay]="entry.type !== 'UDHAAR'">{{ entry.type === 'RETURN_CREDIT' ? 'RETURN' : entry.type }}</em>
-                              {{ entry.note || entry.billRef || '' }}
-                              @if (entry.paymentMode) {
-                                <span class="pmode-chip">{{ entry.paymentMode }}</span>
-                              }
-                            </span>
-                            <small class="entry-date">{{ formatEntryDate(entry.createdAt) }}</small>
-                          </span>
-                          <strong [class.green]="entry.type !== 'UDHAAR'">
-                            {{ entry.type === 'UDHAAR' ? '+' : '-' }}{{ fmt(entry.amountPaise, true) }}
-                          </strong>
-                        </div>
-                      } @empty {
-                        <div class="meta">No entries yet.</div>
-                      }
-                    </div>
-                  }
-                </div>
-              } @empty {
-                <div class="empty-box">No Khata customers yet. Any bill paid via <strong>Udhaar</strong> creates a Khata entry automatically!</div>
-              }
-            </div>
-          }
-
-          <!-- ==================== TAB 2: RECENT BILLS & RETURNS ==================== -->
+          <!-- ==================== TAB 1: RECENT BILLS & RETURNS ==================== -->
           @if (activeTab() === 'returns') {
             <div class="ops-toolbar">
               <input
@@ -669,12 +500,12 @@ export class PosOpsModalComponent implements OnChanges {
 
   @Input() tenantId = 'default';
   @Input() shopName = 'NukkadNow Store';
-  @Input() initialTab: PosOpsTab = 'khata';
+  @Input() initialTab: PosOpsTab = 'returns';
   @Output() close = new EventEmitter<void>();
   @Output() reprint = new EventEmitter<CompletedWalkinReceipt>();
   @Output() toast = new EventEmitter<string>();
 
-  readonly activeTab = signal<PosOpsTab>('khata');
+  readonly activeTab = signal<PosOpsTab>('returns');
 
   // Khata state
   readonly customers = signal<KhataCustomer[]>([]);

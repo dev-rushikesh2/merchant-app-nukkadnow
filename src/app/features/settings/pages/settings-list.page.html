@@ -249,6 +249,46 @@
           </a>
         </div>
       </section>
+
+      <!-- 4. Account & Session Logout -->
+      <section class="settings-card" style="border-color: #FECACA;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <div>
+            <h2 class="card-title" style="color:#991B1B; margin:0;">Account &amp; Session</h2>
+            <p class="card-subtitle" style="margin:4px 0 0;">
+              Signed in as <strong>{{ authStore.activeMerchant()?.merchantName || 'Merchant' }}</strong>. You stay logged in automatically until you log out.
+            </p>
+          </div>
+          @if (!confirmLogout()) {
+            <button
+              type="button"
+              (click)="confirmLogout.set(true)"
+              style="display:inline-flex; align-items:center; gap:6px; padding:9px 16px; border-radius:10px; border:1px solid #FCA5A5; background:#FEF2F2; color:#DC2626; font-size:13px; font-weight:700; cursor:pointer;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                <polyline points="16 17 21 12 16 7"/>
+                <line x1="21" y1="12" x2="9" y2="12"/>
+              </svg>
+              <span>Log Out</span>
+            </button>
+          } @else {
+            <div style="display:inline-flex; align-items:center; gap:8px;">
+              <button
+                type="button"
+                (click)="authStore.logout()"
+                style="padding:8px 14px; border-radius:10px; border:none; background:#DC2626; color:#FFFFFF; font-size:13px; font-weight:700; cursor:pointer;">
+                Yes, Log Out
+              </button>
+              <button
+                type="button"
+                (click)="confirmLogout.set(false)"
+                style="padding:8px 14px; border-radius:10px; border:1px solid #CBD5E1; background:#FFFFFF; color:#334155; font-size:13px; font-weight:600; cursor:pointer;">
+                Cancel
+              </button>
+            </div>
+          }
+        </div>
+      </section>
     </div>
   }
 

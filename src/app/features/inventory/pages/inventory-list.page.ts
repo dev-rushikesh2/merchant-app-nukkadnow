@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { InventoryStore } from '../state/inventory.store';
 import { InventoryItem, StockAdjustmentReason } from '../models/inventory-view.model';
+import { PosIconComponent } from '../../walkin-orders/components/pos-icon.component';
 
 @Component({
   selector: 'merchant-inventory-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PosIconComponent],
   templateUrl: './inventory-list.page.html',
   styleUrls: ['./inventory-list.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

@@ -9,6 +9,7 @@ import { AudioAlertService } from '../../../core/realtime/audio-alert.service';
 import { MerchantPushNotificationService } from '../../../core/push/push-notification.service';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { AppLanguage } from '../../../core/i18n/translations';
+import { MerchantAuthStore } from '../../../core/auth/merchant-auth.store';
 
 const SETTINGS_STORAGE_KEY = 'nk_merchant_settings_v1';
 
@@ -26,6 +27,8 @@ export class SettingsListPageComponent implements OnInit {
   private readonly http = inject(HttpClientAdapter);
   private readonly router = inject(Router);
   readonly languageService = inject(LanguageService);
+  readonly authStore = inject(MerchantAuthStore);
+  readonly confirmLogout = signal<boolean>(false);
 
   // Sub-tabs: 'GENERAL' | 'SUBSCRIPTION'
   readonly activeSubTab = signal<'GENERAL' | 'SUBSCRIPTION'>('GENERAL');

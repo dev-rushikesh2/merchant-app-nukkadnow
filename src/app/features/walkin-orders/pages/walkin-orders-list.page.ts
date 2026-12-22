@@ -44,13 +44,15 @@ import {
   formatRupees,
 } from '../utils/pos-receipt.utils';
 import { PosOpsModalComponent, PosOpsTab } from '../components/pos-ops-modal.component';
+import { PosKhataPickerComponent, KhataCheckoutSelection } from '../components/pos-khata-picker.component';
+import { PosKhataApi } from '../data-access/pos-khata.api';
 import { KotStationGroup, PosKotPanelComponent } from '../components/pos-kot-panel.component';
 import { PosIconComponent } from '../components/pos-icon.component';
 
 @Component({
   selector: 'merchant-walkin-orders-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, PosOpsModalComponent, PosKotPanelComponent, PosIconComponent],
+  imports: [CommonModule, FormsModule, RouterLink, PosOpsModalComponent, PosKhataPickerComponent, PosKotPanelComponent, PosIconComponent],
   templateUrl: './walkin-orders-list.page.html',
   styleUrls: ['./walkin-orders-list.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,6 +62,7 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
   private readonly orderApi = inject(OrderInboxApi);
   private readonly audio = inject(PosAudioService);
   private readonly storage = inject(PosStorageService);
+  private readonly khataApi = inject(PosKhataApi);
   private readonly catalogDb = inject(PosCatalogDbService);
   private readonly escPos = inject(PosEscPosService);
   private readonly voice = inject(PosVoiceService);
@@ -102,7 +105,38 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
   readonly isGuest = signal<boolean>(true);
   readonly custName = signal<string>('');
   readonly custPhone = signal<string>('');
+  readonly custAddress = signal<string>('');
   readonly tableLabel = signal<string>('Takeaway');
+  readonly posCustomers = signal<any[]>([]);
+  readonly custSearchQuery = signal<string>('');
+  readonly custDropdownOpen = signal<boolean>(false);
+  readonly showInlineRegister = signal<boolean>(false);
+  readonly regName = signal<string>('');
+  readonly regPhone = signal<string>('');
+  readonly regAddress = signal<string>('');
+  readonly regLimit = signal<string>('5000');
+
+  readonly selectedPosCustomerDuePaise = computed(() => {
+    const name = this.custName().trim().toLowerCase();
+    const phone = (this.custPhone() || '').replace(/\D/g, '');
+    if (!name && !phone) return 0;
+    const match = this.posCustomers().find((c) =>
+      (phone && (c.phone || '').replace(/\D/g, '') === phone) ||
+      (!phone && (c.name || '').trim().toLowerCase() === name)
+    );
+    return match ? Number(match.balancePaise || 0) : 0;
+  });
+
+  readonly filteredPosCustomers = computed(() => {
+    const q = this.custSearchQuery().toLowerCase().trim();
+    const list = this.posCustomers();
+    if (!q) return list.slice(0, 6);
+    return list.filter((c) =>
+      (c.name || '').toLowerCase().includes(q) ||
+      (c.phone || '').includes(q) ||
+      (c.address || '').toLowerCase().includes(q)
+    ).slice(0, 8);
+  });
 
   // Discount
   readonly discountType = signal<DiscountType>('percent');
@@ -149,7 +183,10 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
 
   readonly receiptModal = signal<CompletedWalkinReceipt | null>(null);
   readonly opsModalOpen = signal<boolean>(false);
-  readonly opsInitialTab = signal<PosOpsTab>('khata');
+  readonly opsInitialTab = signal<PosOpsTab>('returns');
+  readonly khataPickerOpen = signal<boolean>(false);
+  readonly pendingKhataSelection = signal<KhataCheckoutSelection | null>(null);
+  readonly lastKhataConfirmation = signal<{ summary: string; customerName: string; customerPhone: string; totalDuePaise: number } | null>(null);
   readonly isSubmitting = signal<boolean>(false);
   readonly posToast = signal<string | null>(null);
 
@@ -832,7 +869,141 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
         { mode: 'Cash', amountPaise: half },
         { mode: 'UPI', amountPaise: totalPaise - half },
       ]);
+    } else if (mode === 'Udhaar') {
+      this.khataPickerOpen.set(true);
     }
+  }
+
+  onKhataCheckoutConfirmed(sel: KhataCheckoutSelection): void {
+    this.khataPickerOpen.set(false);
+    this.pendingKhataSelection.set(sel);
+    this.isGuest.set(false);
+    this.custName.set(sel.customer.name);
+    this.custPhone.set(sel.customer.phone || '');
+
+    if (sel.udhaarPaise === 0 && sel.paidNowPaise > 0) {
+      this.paymentMode.set(sel.paidNowMode);
+      if (sel.paidNowMode === 'Cash') {
+        this.cashReceivedRupees.set(sel.paidNowPaise / 100);
+      }
+      this.showToast(`Full payment set via ${sel.paidNowMode} for ${sel.customer.name}`);
+      return;
+    }
+
+    if (sel.paidNowPaise > 0 && sel.udhaarPaise > 0) {
+      this.paymentMode.set('Split');
+      this.splitLegs.set([
+        { mode: sel.paidNowMode, amountPaise: sel.paidNowPaise },
+        { mode: 'Udhaar', amountPaise: sel.udhaarPaise },
+      ]);
+    } else {
+      this.paymentMode.set('Udhaar');
+    }
+    this.completeWalkinOrder();
+  }
+
+  sendKhataReceiptReminder(): void {
+    const info = this.lastKhataConfirmation();
+    if (!info) return;
+    const url = `https://wa.me/${(info.customerPhone || '').replace(/\D/g, '') ? '91' + (info.customerPhone || '').replace(/\D/g, '').slice(-10) : ''}?text=${encodeURIComponent(info.summary)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  openCustomerTab(): void {
+    this.isGuest.set(false);
+    this.custDropdownOpen.set(true);
+    this.loadPosCustomers();
+  }
+
+  loadPosCustomers(): void {
+    this.posCustomers.set(this.storage.getKhataCustomers(this.tenantId));
+    this.khataApi.listCustomers().subscribe({
+      next: (res) => {
+        if (res?.success && Array.isArray(res.customers)) {
+          const localMap = new Map(this.storage.getKhataCustomers(this.tenantId).map((c) => [c.id, c]));
+          const merged = res.customers.map((c) => ({
+            id: c.id,
+            name: c.name,
+            phone: c.phone || '',
+            address: (c as any).address || localMap.get(c.id)?.address || '',
+            balancePaise: c.balancePaise || 0,
+            creditLimitPaise: c.creditLimitPaise ?? 500000,
+            updatedAt: c.updatedAt,
+          }));
+          this.posCustomers.set(merged);
+          this.storage.saveKhataCustomers(this.tenantId, merged);
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  selectPosCustomer(c: any): void {
+    this.isGuest.set(false);
+    this.custName.set(c.name || '');
+    this.custPhone.set(c.phone || '');
+    this.custAddress.set(c.address || '');
+    this.custSearchQuery.set('');
+    this.custDropdownOpen.set(false);
+    this.showInlineRegister.set(false);
+  }
+
+  openInlineRegisterForm(): void {
+    const q = this.custSearchQuery().trim() || this.custName().trim();
+    if (/^\d+$/.test(q)) {
+      this.regPhone.set(q.slice(0, 10));
+      this.regName.set('');
+    } else {
+      this.regName.set(q);
+      this.regPhone.set('');
+    }
+    this.regAddress.set('');
+    this.regLimit.set('5000');
+    this.showInlineRegister.set(true);
+    this.custDropdownOpen.set(false);
+  }
+
+  saveInlineCustomer(): void {
+    const name = this.regName().trim();
+    if (!name) return;
+    const phone = this.regPhone().trim();
+    const address = this.regAddress().trim();
+    const creditLimitPaise = Math.max(0, Math.round((Number(this.regLimit()) || 5000) * 100));
+    const localId = `KH-${Date.now()}`;
+    const newCust = {
+      id: localId,
+      name,
+      phone,
+      address,
+      balancePaise: 0,
+      creditLimitPaise,
+      updatedAt: new Date().toISOString(),
+    };
+    const next = [newCust, ...this.storage.getKhataCustomers(this.tenantId)];
+    this.storage.saveKhataCustomers(this.tenantId, next);
+    this.posCustomers.set(next);
+    this.selectPosCustomer(newCust);
+    this.showToast(`Registered ${name}`);
+
+    this.khataApi.upsertCustomer({ name, phone, creditLimitPaise }).subscribe({
+      next: (res) => {
+        if (res?.data?.id) {
+          const synced = this.storage.getKhataCustomers(this.tenantId).map((c) =>
+            c.id === localId ? { ...c, id: res.data.id, address: c.address || address } : c
+          );
+          this.storage.saveKhataCustomers(this.tenantId, synced);
+          this.posCustomers.set(synced);
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  clearSelectedPosCustomer(): void {
+    this.custName.set('');
+    this.custPhone.set('');
+    this.custAddress.set('');
+    this.custDropdownOpen.set(true);
   }
 
   setCashChip(rupees: number | 'exact'): void {
@@ -1020,19 +1191,63 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
     // Phase 4: Update active Shift X/Z-Report totals
     this.storage.recordSaleInActiveShift(this.tenantId, receipt.paymentBreakdown);
 
-    // Phase 4: Auto-record Udhaar portion into Khata Ledger
+    // Phase 4: Auto-record EVERY registered customer POS transaction in Khata (paid + udhaar + date/time)
+    const isRegisteredCustomer = !this.isGuest() && Boolean(receipt.customerName && receipt.customerName !== 'Walk-in Guest');
     const udhaarTotalPaise = receipt.paymentBreakdown
       .filter((leg) => leg.mode === 'Udhaar')
       .reduce((sum, leg) => sum + (Number(leg.amountPaise) || 0), 0);
-    if (udhaarTotalPaise > 0) {
-      this.storage.recordKhataUdhaar(
+    const paidLegs = receipt.paymentBreakdown.filter((leg) => leg.mode !== 'Udhaar' && leg.amountPaise > 0);
+
+    if (isRegisteredCustomer || udhaarTotalPaise > 0) {
+      const recorded = this.storage.recordKhataBillTransaction(
         this.tenantId,
         receipt.customerName,
         receipt.customerPhone,
-        udhaarTotalPaise,
-        receipt.orderId
+        this.custAddress(),
+        receipt.orderId,
+        receipt.calc.grandTotalPaise,
+        receipt.paymentBreakdown
       );
+      if (recorded) {
+        const { customer: savedCust, createdEntries } = recorded;
+        this.posCustomers.set(this.storage.getKhataCustomers(this.tenantId));
+        const totalDuePaise = savedCust.balancePaise;
+        if (udhaarTotalPaise > 0) {
+          const paidSummary = paidLegs.length
+            ? paidLegs.map((l) => `${formatRupees(l.amountPaise, true)} ${l.mode}`).join(' + ') + ' + '
+            : '';
+          this.lastKhataConfirmation.set({
+            summary: `${paidSummary}${formatRupees(udhaarTotalPaise, true)} added to ${receipt.customerName}'s Khata — Total Due: ${formatRupees(totalDuePaise, true)}`,
+            customerName: receipt.customerName,
+            customerPhone: receipt.customerPhone || '',
+            totalDuePaise,
+          });
+        } else {
+          this.lastKhataConfirmation.set({
+            summary: `Auto-saved in ${receipt.customerName}'s Khata (Paid ${formatRupees(receipt.calc.grandTotalPaise, true)} · Due: ${formatRupees(Math.max(0, totalDuePaise), true)})`,
+            customerName: receipt.customerName,
+            customerPhone: receipt.customerPhone || '',
+            totalDuePaise,
+          });
+        }
+
+        const remoteId = this.pendingKhataSelection()?.customer?.id || savedCust.id;
+        if (remoteId && !remoteId.startsWith('KH-')) {
+          for (const ent of createdEntries) {
+            this.khataApi.recordEntry(remoteId, {
+              type: ent.type,
+              amountPaise: ent.amountPaise,
+              paymentMode: ent.paymentMode,
+              billRef: ent.billRef,
+              note: ent.note,
+            }).subscribe({ error: () => {} });
+          }
+        }
+      }
+    } else {
+      this.lastKhataConfirmation.set(null);
     }
+    this.pendingKhataSelection.set(null);
 
     this.checkoutOpen.set(false);
     this.receiptModal.set(receipt);
