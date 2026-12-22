@@ -180,4 +180,14 @@ export class CatalogueListPageComponent {
     this.toast.set(msg);
     setTimeout(() => this.toast.set(null), 2800);
   }
+
+  discountPercent(prod: ProductItem): number {
+    if (!prod.compareAtPricePaise || prod.compareAtPricePaise <= prod.pricePaise) return 0;
+    return Math.round(((prod.compareAtPricePaise - prod.pricePaise) / prod.compareAtPricePaise) * 100);
+  }
+
+  onBarcodeButtonClick(inputEl: HTMLInputElement) {
+    inputEl.focus();
+    this.showToast('Scan barcode or type SKU to filter products.');
+  }
 }

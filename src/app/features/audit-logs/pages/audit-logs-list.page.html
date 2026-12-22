@@ -1,38 +1,65 @@
 <div class="audit-viewport">
+  <!-- Single-Row Header -->
   <header class="audit-header">
-    <div>
-      <h1 class="audit-title">Shop Activity &amp; Audit Logs</h1>
-      <p class="audit-subtitle">
-        Immutable timeline of every stock change, price edit, order action, and staff update across your store.
-      </p>
+    <div class="header-left">
+      <a routerLink="/staff-access" class="btn-back-arrow" title="Back to Staff & Permissions" aria-label="Back to Staff & Permissions">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+      </a>
+      <div class="header-titles">
+        <h1 class="audit-title">Activity &amp; Audit Logs</h1>
+        <p class="audit-subtitle">Immutable store history</p>
+      </div>
     </div>
 
-    <div class="audit-header-actions">
-      <a routerLink="/staff-access" class="btn-back-staff">← Staff &amp; Permissions</a>
-      <button type="button" class="btn-refresh" (click)="loadLogs()" [disabled]="loading()">
-        {{ loading() ? 'Refreshing...' : '↻ Refresh' }}
-      </button>
-    </div>
+    <button type="button" class="btn-refresh-sq" (click)="loadLogs()" [disabled]="loading()" title="Refresh logs" aria-label="Refresh logs">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" [class.spinning]="loading()">
+        <polyline points="23 4 23 10 17 10"/>
+        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+      </svg>
+    </button>
   </header>
 
-  <!-- Filter Bar -->
-  <section class="filters-card" aria-label="Audit log filters">
-    <div class="filter-field">
+  <!-- Slim Purple Trust Banner -->
+  <div class="immutable-banner">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    </svg>
+    <span><strong>Append-Only Trail</strong> • Cannot be edited or deleted</span>
+  </div>
+
+  <!-- Mobile Search + Filters Toggle Row -->
+  <div class="search-filter-row">
+    <div class="search-input-wrap">
+      <svg viewBox="0 0 24 24" class="search-svg" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input
+        type="text"
+        placeholder="Search staff, item, or action..."
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)" />
+    </div>
+    <button type="button" class="btn-filters-toggle" [class.active]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+      <span>Filters</span>
+    </button>
+  </div>
+
+  <!-- Collapsible Mobile / Inline Desktop Extra Filters -->
+  <section class="filters-card" [class.mobile-open]="filtersOpen()" aria-label="Audit log filters">
+    <div class="filter-field desktop-search-only">
       <label>Search</label>
       <input
         type="text"
         placeholder="Staff name, item, action..."
         [ngModel]="searchQuery()"
         (ngModelChange)="searchQuery.set($event)" />
-    </div>
-
-    <div class="filter-field">
-      <label>Module</label>
-      <select [ngModel]="selectedModule()" (ngModelChange)="selectedModule.set($event); loadLogs()">
-        @for (mod of modules; track mod) {
-          <option [value]="mod">{{ mod === 'ALL' ? 'All Modules' : mod }}</option>
-        }
-      </select>
     </div>
 
     <div class="filter-field">
@@ -60,103 +87,140 @@
     </div>
   </section>
 
-  <!-- Summary Strip -->
-  <div class="audit-meta-strip">
-    <span>Showing <strong>{{ filteredLogs().length }}</strong> audit events (latest 200)</span>
-    <span class="immutable-tag">🛡️ Append-Only Audit Trail • Cannot be edited or deleted</span>
-  </div>
+  <!-- Single-Row Horizontal Scrollable Module Chips -->
+  <nav class="module-chips-row" aria-label="Filter by module">
+    @for (mod of modules; track mod) {
+      <button
+        type="button"
+        class="mod-chip"
+        [class.active]="selectedModule() === mod"
+        (click)="selectModule(mod)">
+        {{ mod === 'ALL' ? ('All (' + filteredLogs().length + ')') : mod }}
+      </button>
+    }
+  </nav>
 
-  <!-- Table / Cards -->
-  <section class="logs-table-card">
+  <!-- Logs Display (Cards on Mobile/Tablet < 1024px, Table on Desktop >= 1024px) -->
+  <section class="logs-surface">
     @if (loading() && logs().length === 0) {
       <div class="empty-state">Loading shop activity logs...</div>
     } @else if (filteredLogs().length === 0) {
       <div class="empty-state">
         <strong>No activity logs match these filters yet.</strong>
-        <p>Changes made by you or your PIN-switched staff members will appear here with timestamps and before/after details.</p>
+        <p>Changes made by you or your PIN-switched staff members will appear here with timestamps.</p>
       </div>
     } @else {
-      <div class="table-scroll">
-        <table class="audit-table">
-          <thead>
-            <tr>
-              <th>Date &amp; Time</th>
-              <th>Changed By</th>
-              <th>Module</th>
-              <th>Action</th>
-              <th>Target</th>
-              <th>Before → After Details</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of filteredLogs(); track row.id) {
-              <tr>
-                <td class="col-time">
-                  <strong>{{ formatDate(row.createdAt) }}</strong>
-                  <span>{{ formatTime(row.createdAt) }}</span>
-                </td>
+      <!-- Mobile & Tablet Stacked Timeline Event Cards -->
+      <div class="mobile-logs-list">
+        @for (row of filteredLogs(); track row.id) {
+          <article class="audit-event-card">
+            <div class="aec-top">
+              <div class="aec-title-grp">
+                <strong class="aec-action">{{ formatAction(row.action) }}</strong>
+                <span class="module-badge" [class]="'mod-' + row.module.toLowerCase()">
+                  {{ row.module }}
+                </span>
+              </div>
+              <span class="aec-time">{{ formatCompactDateTime(row.createdAt) }}</span>
+            </div>
 
-                <td class="col-actor">
-                  <strong>{{ row.actorName }}</strong>
-                  <div class="actor-badges">
-                    <span class="role-pill">{{ row.actorRole }}</span>
-                    <span class="mode-pill" [class.pin]="row.authMode === 'PIN_SHIFT'">
-                      {{ row.authMode === 'PIN_SHIFT' ? 'PIN Shift' : 'Owner Login' }}
-                    </span>
-                  </div>
-                </td>
+            <div class="aec-sub">
+              {{ row.targetLabel || row.targetId || 'Store Event' }} · by {{ row.actorName }} ({{ row.actorRole }})
+            </div>
 
-                <td>
-                  <span class="module-badge" [class]="'mod-' + row.module.toLowerCase()">
-                    {{ row.module }}
-                  </span>
-                </td>
-
-                <td class="col-action">
-                  <strong>{{ formatAction(row.action) }}</strong>
-                </td>
-
-                <td class="col-target">
-                  <span>{{ row.targetLabel || row.targetId || '—' }}</span>
-                  @if (row.targetType) {
-                    <small>{{ row.targetType }}</small>
-                  }
-                </td>
-
-                <td class="col-diff">
-                  @if (row.beforeState || row.afterState) {
-                    <div class="diff-wrap">
-                      @if (row.beforeState) {
-                        <div class="diff-box before">
-                          <span class="diff-label">Before</span>
-                          @for (entry of formatStateEntries(row.beforeState); track entry.key) {
-                            <div class="diff-kv">
-                              <b>{{ entry.key }}:</b> {{ entry.value }}
-                            </div>
-                          }
-                        </div>
-                      }
-                      @if (row.afterState) {
-                        <div class="diff-box after">
-                          <span class="diff-label">After</span>
-                          @for (entry of formatStateEntries(row.afterState); track entry.key) {
-                            <div class="diff-kv">
-                              <b>{{ entry.key }}:</b> {{ entry.value }}
-                            </div>
-                          }
-                        </div>
-                      }
-                    </div>
-                  } @else if (row.notes) {
-                    <span class="notes-text">{{ row.notes }}</span>
-                  } @else {
-                    <span class="muted">—</span>
-                  }
-                </td>
-              </tr>
+            @if (summarizeDiff(row); as summary) {
+              <div class="aec-diff-chip" [class.green]="row.module === 'ORDERS' && summary.toLowerCase().includes('completed')">
+                {{ summary }}
+              </div>
             }
-          </tbody>
-        </table>
+          </article>
+        }
+      </div>
+
+      <!-- Desktop 6-Column Table -->
+      <div class="desktop-table-wrap">
+        <div class="table-scroll">
+          <table class="audit-table">
+            <thead>
+              <tr>
+                <th>Date &amp; Time</th>
+                <th>Changed By</th>
+                <th>Module</th>
+                <th>Action</th>
+                <th>Target</th>
+                <th>Before → After Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of filteredLogs(); track row.id) {
+                <tr>
+                  <td class="col-time">
+                    <strong>{{ formatDate(row.createdAt) }}</strong>
+                    <span>{{ formatTime(row.createdAt) }}</span>
+                  </td>
+
+                  <td class="col-actor">
+                    <strong>{{ row.actorName }}</strong>
+                    <div class="actor-badges">
+                      <span class="role-pill">{{ row.actorRole }}</span>
+                      <span class="mode-pill" [class.pin]="row.authMode === 'PIN_SHIFT'">
+                        {{ row.authMode === 'PIN_SHIFT' ? 'PIN Shift' : 'Owner Login' }}
+                      </span>
+                    </div>
+                  </td>
+
+                  <td>
+                    <span class="module-badge" [class]="'mod-' + row.module.toLowerCase()">
+                      {{ row.module }}
+                    </span>
+                  </td>
+
+                  <td class="col-action">
+                    <strong>{{ formatAction(row.action) }}</strong>
+                  </td>
+
+                  <td class="col-target">
+                    <span>{{ row.targetLabel || row.targetId || '—' }}</span>
+                    @if (row.targetType) {
+                      <small>{{ row.targetType }}</small>
+                    }
+                  </td>
+
+                  <td class="col-diff">
+                    @if (row.beforeState || row.afterState) {
+                      <div class="diff-wrap">
+                        @if (row.beforeState) {
+                          <div class="diff-box before">
+                            <span class="diff-label">Before</span>
+                            @for (entry of formatStateEntries(row.beforeState); track entry.key) {
+                              <div class="diff-kv">
+                                <b>{{ entry.key }}:</b> {{ entry.value }}
+                              </div>
+                            }
+                          </div>
+                        }
+                        @if (row.afterState) {
+                          <div class="diff-box after">
+                            <span class="diff-label">After</span>
+                            @for (entry of formatStateEntries(row.afterState); track entry.key) {
+                              <div class="diff-kv">
+                                <b>{{ entry.key }}:</b> {{ entry.value }}
+                              </div>
+                            }
+                          </div>
+                        }
+                      </div>
+                    } @else if (row.notes) {
+                      <span class="notes-text">{{ row.notes }}</span>
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </div>
     }
   </section>

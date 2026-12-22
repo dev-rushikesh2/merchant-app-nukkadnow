@@ -9,44 +9,58 @@
     </aside>
   }
 
-  <!-- Header -->
+  <!-- Header (Compact single-row across all devices) -->
   <header class="page-header">
     <div class="header-titles">
-      <h1 class="page-title">Store Profile & Operating Hours</h1>
-      <p class="page-subtitle">Manage customer-facing branding, verified merchant badges, weekly opening schedules, and holidays.</p>
+      <h1 class="page-title">Store Profile</h1>
+      <p class="page-subtitle">Manage store branding &amp; details</p>
     </div>
 
-    <div class="header-actions" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-      <a routerLink="/qr-ordering" style="padding:10px 16px;background:#FFF7ED;border:1px solid #FDBA74;color:#EA580C;border-radius:12px;font-size:13px;font-weight:700;text-decoration:none;">
-        📱 Shop QR &amp; Print Poster
+    <div class="header-actions">
+      <a routerLink="/qr-ordering" class="btn-qr-pill" title="Shop QR & Print Poster">
+        <svg viewBox="0 0 24 24" class="btn-svg-sm" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+          <line x1="12" y1="18" x2="12.01" y2="18"/>
+        </svg>
+        <span>QR</span>
       </a>
       @if (activeSubTab() === 'PROFILE') {
         <button type="button" class="btn-primary-save" (click)="saveProfile()">
-          Save Store Profile
+          <svg viewBox="0 0 24 24" class="btn-svg-sm" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+            <polyline points="17 21 17 13 7 13 7 21"/>
+            <polyline points="7 3 7 8 15 8"/>
+          </svg>
+          <span>Save</span>
         </button>
       } @else {
         <button type="button" class="btn-primary-save" (click)="saveHours()">
-          Save Operating Hours
+          <svg viewBox="0 0 24 24" class="btn-svg-sm" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+            <polyline points="17 21 17 13 7 13 7 21"/>
+            <polyline points="7 3 7 8 15 8"/>
+          </svg>
+          <span>Save</span>
         </button>
       }
     </div>
   </header>
 
-  <!-- Sub-tab Switcher -->
+  <!-- Segmented Pill Tabs -->
   <nav class="subtab-nav" aria-label="Profile tabs">
-    <button 
-      type="button" 
-      class="subtab-item" 
+    <button
+      type="button"
+      class="subtab-item"
       [class.active]="activeSubTab() === 'PROFILE'"
       (click)="activeSubTab.set('PROFILE')">
-      🏪 Store Profile & Branding
+      Branding &amp; Info
     </button>
-    <button 
-      type="button" 
-      class="subtab-item" 
+    <button
+      type="button"
+      class="subtab-item"
       [class.active]="activeSubTab() === 'HOURS'"
       (click)="activeSubTab.set('HOURS')">
-      🕒 Shop Availability & Hours
+      Hours &amp; Holidays
     </button>
   </nav>
 
@@ -55,12 +69,16 @@
   <!-- ============================================== -->
   @if (activeSubTab() === 'PROFILE') {
     <div class="profile-content-stack">
-      <!-- Storefront Cover & Avatar Branding Card -->
+      <!-- Storefront Cover & Identity Card -->
       <section class="branding-card">
         <div class="cover-wrapper">
           <img [src]="coverUrl()" alt="Storefront cover" class="cover-image" />
           <button type="button" class="btn-change-cover" title="Upload new cover">
-            📷 Change Cover Photo
+            <svg viewBox="0 0 24 24" class="cam-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+            <span>Change Cover</span>
           </button>
         </div>
 
@@ -73,9 +91,9 @@
           <div class="store-identity">
             <div class="name-badge-row">
               <h2 class="store-name-title">{{ shopName() }}</h2>
-              <span class="verified-pill">✓ Verified Merchant</span>
+              <span class="verified-pill">✓ Verified</span>
             </div>
-            <span class="cat-locality-text">{{ businessCategory() }} • {{ locality() ? locality() + ', ' : '' }}{{ city() || 'Set Location' }}</span>
+            <span class="cat-locality-text">{{ businessCategory() }} · {{ locality() ? locality() + ', ' : '' }}{{ city() || 'Set Location' }}</span>
           </div>
         </div>
       </section>
@@ -84,45 +102,53 @@
       <div class="profile-details-grid">
         <!-- Basic Information -->
         <section class="section-card">
-          <h2 class="card-title">Business Information</h2>
+          <div>
+            <h2 class="card-title">Business Information</h2>
+            <p class="card-subtitle">Manage store display details</p>
+          </div>
 
-          <div class="fields-stack">
+          <div class="fields-stack biz-info-grid">
             <div class="form-group">
               <label class="field-label">Store Display Name</label>
               <input type="text" class="field-input" [ngModel]="shopName()" (ngModelChange)="shopName.set($event)" />
             </div>
 
-            <div class="form-row-2">
-              <div class="form-group">
-                <label class="field-label">Category</label>
-                <select class="field-select" [ngModel]="businessCategory()" (ngModelChange)="businessCategory.set($event)">
-                  <option value="Kirana & Supermarket">Kirana & Supermarket</option>
-                  <option value="Fruits & Vegetables">Fruits & Vegetables</option>
-                  <option value="Sweets & Dairy">Sweets & Dairy</option>
-                  <option value="Bakery & Cakes">Bakery & Cakes</option>
-                  <option value="Medical & Pharmacy">Medical & Pharmacy</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label class="field-label">Owner Name</label>
-                <input type="text" class="field-input" [ngModel]="ownerName()" (ngModelChange)="ownerName.set($event)" />
-              </div>
+            <div class="form-group">
+              <label class="field-label">Category</label>
+              <select class="field-select" [ngModel]="businessCategory()" (ngModelChange)="businessCategory.set($event)">
+                @if (businessCategory() && businessCategory() !== 'Kirana & Supermarket' && businessCategory() !== 'Fruits & Vegetables' && businessCategory() !== 'Sweets & Dairy' && businessCategory() !== 'Bakery & Cakes' && businessCategory() !== 'Medical & Pharmacy' && businessCategory() !== 'Grocery & Daily Needs') {
+                  <option [value]="businessCategory()">{{ businessCategory() }}</option>
+                }
+                <option value="Grocery & Daily Needs">Grocery &amp; Daily Needs</option>
+                <option value="Kirana & Supermarket">Kirana &amp; Supermarket</option>
+                <option value="Fruits & Vegetables">Fruits &amp; Vegetables</option>
+                <option value="Sweets & Dairy">Sweets &amp; Dairy</option>
+                <option value="Bakery & Cakes">Bakery &amp; Cakes</option>
+                <option value="Medical & Pharmacy">Medical &amp; Pharmacy</option>
+              </select>
             </div>
 
-            <div class="form-row-2">
-              <div class="form-group">
-                <label class="field-label">Primary Mobile</label>
-                <input type="tel" class="field-input" [ngModel]="phone()" (ngModelChange)="phone.set($event)" />
-              </div>
+            <div class="form-group">
+              <label class="field-label">Owner Name</label>
+              <input type="text" class="field-input" [ngModel]="ownerName()" (ngModelChange)="ownerName.set($event)" />
+            </div>
 
-              <div class="form-group">
-                <label class="field-label">Customer Support Email</label>
-                <input type="email" class="field-input" [ngModel]="email()" (ngModelChange)="email.set($event)" />
+            <div class="form-group">
+              <label class="field-label">Primary Mobile</label>
+              <div class="input-icon-wrap">
+                <svg viewBox="0 0 24 24" class="lead-input-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+                </svg>
+                <input type="tel" class="field-input has-lead-icon" [ngModel]="phone()" (ngModelChange)="phone.set($event)" />
               </div>
             </div>
 
             <div class="form-group">
+              <label class="field-label">Customer Support Email</label>
+              <input type="email" class="field-input" [ngModel]="email()" (ngModelChange)="email.set($event)" />
+            </div>
+
+            <div class="form-group span-full">
               <label class="field-label">Shop Bio / Tagline</label>
               <textarea class="field-textarea" rows="2" [ngModel]="tagline()" (ngModelChange)="tagline.set($event)"></textarea>
             </div>
@@ -131,15 +157,18 @@
 
         <!-- Address & Compliance Section -->
         <section class="section-card">
-          <h2 class="card-title">Address & Tax Compliance</h2>
+          <div>
+            <h2 class="card-title">Address &amp; Tax Compliance</h2>
+            <p class="card-subtitle">Store address and verified licenses</p>
+          </div>
 
           <div class="fields-stack">
             <div class="form-group">
-              <label class="field-label">Street Address & Landmark</label>
+              <label class="field-label">Street Address &amp; Landmark</label>
               <textarea class="field-textarea" rows="2" [ngModel]="addressStreet()" (ngModelChange)="addressStreet.set($event)"></textarea>
             </div>
 
-            <div class="form-row-2" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+            <div class="form-row-3">
               <div class="form-group">
                 <label class="field-label">Locality / Colony</label>
                 <input type="text" class="field-input" [ngModel]="locality()" (ngModelChange)="locality.set($event)" placeholder="e.g. Pushpak Colony" />
@@ -159,7 +188,7 @@
             <!-- GST & FSSAI -->
             <div class="form-row-2">
               <div class="form-group">
-                <label class="field-label">GSTIN (Goods & Services Tax)</label>
+                <label class="field-label">GSTIN (Goods &amp; Services Tax)</label>
                 <div class="verified-input-box">
                   <input type="text" class="field-input" [ngModel]="gstin()" (ngModelChange)="gstin.set($event)" />
                   <span class="verified-check">✓</span>
@@ -178,46 +207,48 @@
         </section>
       </div>
 
-      <!-- Real GPS Location & Interactive OpenStreetMap Pin Card -->
-      <section class="section-card">
-        <div class="card-header-row">
-          <div>
-            <h2 class="card-title">Exact Shop GPS Location &amp; Map Pin</h2>
-            <p class="card-subtitle">Detect your real shop GPS, search your street, or tap/drag the pin so nearby customers can discover &amp; order accurately.</p>
-          </div>
-        </div>
-
-        <merchant-map-picker-preview
-          [shopName]="shopName() || 'My Shop'"
-          [locality]="locality()"
-          [city]="city()"
-          [coordinates]="mapCoordinates()"
-          (locationChange)="onLocationCoordinatesChange($event)"
-          (addressResolved)="onAddressResolved($event)">
-        </merchant-map-picker-preview>
-      </section>
-
-      <!-- Storefront Photo Gallery -->
-      <section class="section-card">
-        <div class="card-header-row">
-          <div>
-            <h2 class="card-title">Storefront & Interior Photo Gallery</h2>
-            <p class="card-subtitle">Showcase your shelves, aisles, and hygiene standards to attract buyers.</p>
-          </div>
-          <button type="button" class="btn-add-photo" (click)="addStorePhoto()">
-            + Upload Photo
-          </button>
-        </div>
-
-        <div class="gallery-row">
-          @for (photo of storePhotos(); track photo; let idx = $index) {
-            <div class="gallery-item">
-              <img [src]="photo" alt="Store photo" class="store-img" />
-              <button type="button" class="btn-remove-photo" (click)="removePhoto(idx)">×</button>
+      <!-- GPS Map & Photo Gallery (Stacked mobile / 2-col desktop) -->
+      <div class="profile-details-grid">
+        <section class="section-card">
+          <div class="card-header-row">
+            <div>
+              <h2 class="card-title">Exact Shop GPS Location &amp; Map Pin</h2>
+              <p class="card-subtitle">Detect your real shop GPS or tap/drag the pin so nearby customers find you accurately.</p>
             </div>
-          }
-        </div>
-      </section>
+          </div>
+
+          <merchant-map-picker-preview
+            [shopName]="shopName() || 'My Shop'"
+            [locality]="locality()"
+            [city]="city()"
+            [coordinates]="mapCoordinates()"
+            (locationChange)="onLocationCoordinatesChange($event)"
+            (addressResolved)="onAddressResolved($event)">
+          </merchant-map-picker-preview>
+        </section>
+
+        <!-- Storefront Photo Gallery -->
+        <section class="section-card">
+          <div class="card-header-row">
+            <div>
+              <h2 class="card-title">Storefront &amp; Interior Photo Gallery</h2>
+              <p class="card-subtitle">Showcase your shelves, aisles, and hygiene standards.</p>
+            </div>
+            <button type="button" class="btn-add-photo" (click)="addStorePhoto()">
+              + Upload Photo
+            </button>
+          </div>
+
+          <div class="gallery-row">
+            @for (photo of storePhotos(); track photo; let idx = $index) {
+              <div class="gallery-item">
+                <img [src]="photo" alt="Store photo" class="store-img" />
+                <button type="button" class="btn-remove-photo" (click)="removePhoto(idx)">×</button>
+              </div>
+            }
+          </div>
+        </section>
+      </div>
     </div>
   }
 

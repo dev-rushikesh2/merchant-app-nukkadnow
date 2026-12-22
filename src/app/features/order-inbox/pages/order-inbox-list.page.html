@@ -10,233 +10,193 @@
     </aside>
   }
 
-  <!-- Page Header -->
+  <!-- Single-Row Page Header -->
   <header class="page-header">
     <div class="header-titles">
       <h1 class="page-title">Order Management</h1>
-      <p class="page-subtitle">Track incoming live orders, preparation stages, and order history.</p>
+      <p class="page-subtitle">Track live orders &amp; prep stages</p>
     </div>
 
-    <!-- Sub-tab pill switcher + Audio Bell Control -->
-    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+    <div class="header-audio-controls">
       <button
         type="button"
+        class="sound-toggle-btn"
+        [class.muted]="!isSoundEnabled()"
         (click)="toggleSound()"
-        [title]="isSoundEnabled() ? 'Mute order bell' : 'Enable order bell'"
-        style="border: 1.5px solid #E2E8F0; background: #FFFFFF; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; color: #0F172A;">
-        <span>{{ isSoundEnabled() ? '🔔' : '🔕' }}</span>
-        <span>{{ isSoundEnabled() ? 'Sound On' : 'Muted' }}</span>
-      </button>
-      <button
-        type="button"
-        (click)="testOrderSound()"
-        style="border: 1.5px solid #FED7AA; background: #FFF7ED; color: #EA580C; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer;">
-        Test Bell
-      </button>
-      <nav class="subtab-switcher" aria-label="Order views">
-      <button 
-        type="button" 
-        class="subtab-btn" 
-        [class.active]="subTab() === 'inbox'"
-        (click)="setSubTab('inbox')">
-        <svg viewBox="0 0 24 24" class="subtab-svg" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"/>
-          <polyline points="12 6 12 12 16 14"/>
-        </svg>
-        <span>Live Orders</span>
-        <span class="subtab-count">{{ orders().length }}</span>
+        [title]="isSoundEnabled() ? 'Mute order bell' : 'Enable order bell'">
+        @if (isSoundEnabled()) {
+          <svg viewBox="0 0 24 24" class="control-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <span>Sound On</span>
+        } @else {
+          <svg viewBox="0 0 24 24" class="control-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+          <span>Muted</span>
+        }
       </button>
 
-      <button 
-        type="button" 
-        class="subtab-btn" 
-        [class.active]="subTab() === 'history'"
-        (click)="setSubTab('history')">
-        <svg viewBox="0 0 24 24" class="subtab-svg" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M12 8v4l3 3"/>
-          <circle cx="12" cy="12" r="9"/>
-          <path d="M3 12a9 9 0 0 1 9-9 9 9 0 0 1 6.36 2.64L21 8"/>
-          <path d="M21 3v5h-5"/>
+      <button
+        type="button"
+        class="test-bell-btn"
+        (click)="testOrderSound()"
+        title="Test incoming order bell">
+        <svg viewBox="0 0 24 24" class="control-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
         </svg>
-        <span>Order History</span>
+        <span>Test</span>
       </button>
-    </nav>
     </div>
   </header>
 
+  <!-- Equal-Width Segmented Pill Tabs -->
+  <nav class="subtab-switcher" aria-label="Order views">
+    <button
+      type="button"
+      class="subtab-btn"
+      [class.active]="subTab() === 'inbox'"
+      (click)="setSubTab('inbox')">
+      <span>Live Orders ({{ orders().length }})</span>
+    </button>
+
+    <button
+      type="button"
+      class="subtab-btn"
+      [class.active]="subTab() === 'history'"
+      (click)="setSubTab('history')">
+      <span>Order History</span>
+    </button>
+  </nav>
+
   <!-- ============================================== -->
-  <!-- TAB 1: LIVE INBOX (Screen 12)                  -->
+  <!-- TAB 1: LIVE INBOX                              -->
   <!-- ============================================== -->
   @if (subTab() === 'inbox') {
     <section class="inbox-section">
-      <!-- Search & Filters Toolbar -->
-      <div class="toolbar-row">
-        <!-- Search Input -->
-        <div class="search-input-wrap">
-          <svg viewBox="0 0 24 24" class="search-icon" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"/>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-          </svg>
-          <input 
-            type="text" 
-            class="search-input" 
-            placeholder="Search by Order ID or customer..." 
-            [ngModel]="searchQuery()"
-            (ngModelChange)="searchQuery.set($event)" />
-        </div>
-
-        <!-- Filter Pills -->
-        <div class="filter-pills-scroll">
-          <button 
-            type="button" 
-            class="filter-pill" 
-            [class.active]="activeFilter() === 'All'"
-            (click)="setFilter('All')">
-            All ({{ orders().length }})
-          </button>
-          <button 
-            type="button" 
-            class="filter-pill" 
-            [class.active]="activeFilter() === 'New'"
-            (click)="setFilter('New')">
-            <span class="dot-indicator dot-orange"></span>
-            New
-          </button>
-          <button 
-            type="button" 
-            class="filter-pill" 
-            [class.active]="activeFilter() === 'Preparing'"
-            (click)="setFilter('Preparing')">
-            <span class="dot-indicator dot-purple"></span>
-            Preparing
-          </button>
-          <button 
-            type="button" 
-            class="filter-pill" 
-            [class.active]="activeFilter() === 'Ready'"
-            (click)="setFilter('Ready')">
-            <span class="dot-indicator dot-emerald"></span>
-            Ready
-          </button>
-          <button 
-            type="button" 
-            class="filter-pill" 
-            [class.active]="activeFilter() === 'Out for Delivery'"
-            (click)="setFilter('Out for Delivery')">
-            🛵 Out for Delivery
-          </button>
-          <button 
-            type="button" 
-            class="filter-pill" 
-            [class.active]="activeFilter() === 'Completed'"
-            (click)="setFilter('Completed')">
-            Completed
-          </button>
-        </div>
+      <!-- Search Bar -->
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" class="search-icon" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input
+          type="text"
+          class="search-input"
+          placeholder="Search Order ID or customer..."
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)" />
       </div>
 
-      <!-- Live Order Cards Grid / List -->
+      <!-- Horizontal Scrollable Status Filter Chips -->
+      <div class="filter-pills-scroll" role="tablist" aria-label="Filter orders by status">
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="activeFilter() === 'All'"
+          (click)="setFilter('All')">
+          All ({{ statusCounts().All }})
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="activeFilter() === 'New'"
+          (click)="setFilter('New')">
+          <span class="dot-indicator dot-orange"></span>
+          New ({{ statusCounts().New }})
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="activeFilter() === 'Preparing'"
+          (click)="setFilter('Preparing')">
+          <span class="dot-indicator dot-purple"></span>
+          Preparing ({{ statusCounts().Preparing }})
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="activeFilter() === 'Ready'"
+          (click)="setFilter('Ready')">
+          <span class="dot-indicator dot-emerald"></span>
+          Ready ({{ statusCounts().Ready }})
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="activeFilter() === 'Out for Delivery'"
+          (click)="setFilter('Out for Delivery')">
+          <svg viewBox="0 0 24 24" class="chip-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="1" y="3" width="15" height="13"/>
+            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
+            <circle cx="5.5" cy="18.5" r="2.5"/>
+            <circle cx="18.5" cy="18.5" r="2.5"/>
+          </svg>
+          Out for Delivery ({{ statusCounts()['Out for Delivery'] }})
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="activeFilter() === 'Completed'"
+          (click)="setFilter('Completed')">
+          Completed ({{ statusCounts().Completed }})
+        </button>
+      </div>
+
+      <!-- Live Order Cards Grid -->
       <div class="orders-cards-list">
         @for (order of filteredOrders(); track order.id) {
           <article class="merchant-order-card" (click)="openOrderDetails(order.id)">
-            <!-- Card Header -->
-            <div class="order-card-header">
-              <div class="id-time-group">
-                <div class="bag-avatar">
-                  <svg viewBox="0 0 24 24" class="bag-svg" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
-                    <line x1="3" y1="6" x2="21" y2="6"/>
-                    <path d="M16 10a4 4 0 0 1-8 0"/>
-                  </svg>
-                </div>
-                <div class="id-meta">
-                  <span class="order-id-label">{{ order.id }}</span>
-                  <span class="order-time-label">• {{ order.time }}</span>
-                </div>
-              </div>
-
-              <div class="price-items-group">
-                <span class="order-amount">₹{{ order.amount }}</span>
-                <span class="items-count-badge">{{ order.itemsCount }} items</span>
-              </div>
+            <!-- Top Row: Order ID + Status Pill -->
+            <div class="card-top-row">
+              <strong class="order-id-label">#{{ order.id.replace('#', '') }}</strong>
+              <span class="status-pill" [ngClass]="getStatusPillClass(order.status)">
+                {{ order.status }}
+              </span>
             </div>
 
-            <!-- Customer & Delivery Row -->
-            <div class="order-card-customer">
-              <div class="customer-info">
-                <div class="customer-avatar">{{ (order.customerName || 'C').charAt(0) }}</div>
-                <div class="customer-text">
-                  <strong class="cust-name">{{ order.customerName || 'Online Customer' }}</strong>
-                  <span class="cust-phone">{{ order.customerPhone || 'Verified Customer' }}</span>
-                </div>
-              </div>
-
-              <div class="fulfilment-pill" [class.pickup]="order.fulfilmentType !== 'Home Delivery'">
-                @if (order.fulfilmentType === 'Home Delivery') {
-                  <svg viewBox="0 0 24 24" class="fulfil-svg" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1 .4-1 1v7c0 .6.4 1 1 1h1"/>
-                    <circle cx="7" cy="17" r="2"/>
-                    <path d="M9 17h6"/>
-                    <circle cx="17" cy="17" r="2"/>
-                  </svg>
-                  <span>Home Delivery • {{ order.distance || '3.0 km' }}</span>
-                } @else {
-                  <svg viewBox="0 0 24 24" class="fulfil-svg" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-                    <polyline points="9 22 9 12 15 12 15 22"/>
-                  </svg>
-                  <span>{{ order.fulfilmentType }}</span>
-                }
-              </div>
+            <!-- Meta Line: Relative Time · Channel -->
+            <div class="card-meta-line">
+              <span>{{ order.time }}</span>
+              <span class="meta-sep">·</span>
+              <span>{{ order.fulfilmentType }}</span>
+              @if (order.customerName) {
+                <span class="meta-sep">·</span>
+                <span class="meta-customer">{{ order.customerName }}</span>
+              }
             </div>
 
-            <!-- Stepper Timeline -->
-            <div class="stepper-progress">
-              <div class="step-item" [class.done]="(order.stepIndex ?? 0) >= 0">
-                <div class="step-dot">
-                  <svg viewBox="0 0 24 24" class="check-svg" fill="none" stroke="currentColor" stroke-width="3">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                </div>
-                <span class="step-label">Accepted</span>
-              </div>
-              <div class="step-connector" [class.done]="(order.stepIndex ?? 0) >= 1"></div>
-
-              <div class="step-item" [class.done]="(order.stepIndex ?? 0) >= 1" [class.active]="order.stepIndex === 1">
-                <div class="step-dot">
-                  @if ((order.stepIndex ?? 0) > 1) {
-                    <svg viewBox="0 0 24 24" class="check-svg" fill="none" stroke="currentColor" stroke-width="3">
-                      <polyline points="20 6 9 17 4 12"/>
-                    </svg>
-                  }
-                </div>
-                <span class="step-label">Preparing</span>
-              </div>
-              <div class="step-connector" [class.done]="(order.stepIndex ?? 0) >= 2"></div>
-
-              <div class="step-item" [class.done]="(order.stepIndex ?? 0) >= 2" [class.active]="order.stepIndex === 2">
-                <div class="step-dot">
-                  @if ((order.stepIndex ?? 0) > 2) {
-                    <svg viewBox="0 0 24 24" class="check-svg" fill="none" stroke="currentColor" stroke-width="3">
-                      <polyline points="20 6 9 17 4 12"/>
-                    </svg>
-                  }
-                </div>
-                <span class="step-label">Ready</span>
-              </div>
-              <div class="step-connector" [class.done]="(order.stepIndex ?? 0) >= 3"></div>
-
-              <div class="step-item" [class.done]="(order.stepIndex ?? 0) >= 3">
-                <div class="step-dot"></div>
-                <span class="step-label">Delivered</span>
-              </div>
+            <!-- Summary Line: Item count · Amount · Payment label -->
+            <div class="card-summary-line">
+              <span>{{ order.itemsCount }} {{ order.itemsCount === 1 ? 'item' : 'items' }}</span>
+              <span class="meta-sep">·</span>
+              <strong class="summary-amount">₹{{ order.amount | number:'1.0-0' }}</strong>
+              @if (getPaymentLabel(order)) {
+                <span class="summary-pay">({{ getPaymentLabel(order) }})</span>
+              }
             </div>
+
+            <!-- Optional Concise Items Preview -->
+            @if (getItemsSummary(order)) {
+              <p class="card-items-preview">{{ getItemsSummary(order) }}</p>
+            }
 
             <!-- Auto-Progress Prep Timer Strip (New & Preparing Orders) -->
             @if (order.status === 'New') {
               <div class="auto-timer-box" (click)="$event.stopPropagation()">
                 <div class="timer-top-row">
-                  <span class="timer-heading">⏱️ Prep Timer & Auto-Status</span>
+                  <span class="timer-heading">
+                    <svg viewBox="0 0 24 24" class="inline-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"/>
+                      <polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    Prep Timer
+                  </span>
                   <button
                     type="button"
                     class="timer-target-toggle"
@@ -263,84 +223,73 @@
                       [ngModel]="getSelectedMins(order.id)"
                       (ngModelChange)="setSelectedMins(order.id, $event)"
                       aria-label="Custom minutes" />
-                    <span class="timer-unit">min</span>
+                    <span class="timer-unit">m</span>
                   </div>
                 </div>
               </div>
-            } @else if (order.status === 'Preparing') {
+            } @else if (order.status === 'Preparing' && order.autoTimer?.enabled) {
               <div class="auto-timer-live-box" (click)="$event.stopPropagation()">
-                @if (order.autoTimer?.enabled) {
-                  <div class="live-timer-head">
-                    <span class="live-countdown-badge">
-                      ⏱️ {{ formatCountdown(order) }}
-                    </span>
-                    <span class="live-timer-target">
-                      Auto-updating to
-                      <strong>{{ order.autoTimer?.targetFinalStatus === 'COMPLETED' ? 'Completed' : 'Ready' }}</strong>
-                    </span>
-                    <div class="live-timer-mini-btns">
-                      <button type="button" class="mini-timer-btn" (click)="extendAutoTimer(order, 5, $event)">+5m</button>
-                      <button type="button" class="mini-timer-btn mute" (click)="pauseAutoTimer(order, $event)">Pause</button>
-                    </div>
+                <div class="live-timer-head">
+                  <span class="live-countdown-badge">
+                    <svg viewBox="0 0 24 24" class="inline-svg" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"/>
+                      <polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    {{ formatCountdown(order) }}
+                  </span>
+                  <span class="live-timer-target">
+                    Auto → <strong>{{ order.autoTimer?.targetFinalStatus === 'COMPLETED' ? 'Completed' : 'Ready' }}</strong>
+                  </span>
+                  <div class="live-timer-mini-btns">
+                    <button type="button" class="mini-timer-btn" (click)="extendAutoTimer(order, 5, $event)">+5m</button>
+                    <button type="button" class="mini-timer-btn mute" (click)="pauseAutoTimer(order, $event)">Pause</button>
                   </div>
-                  <div class="live-progress-track">
-                    <div class="live-progress-fill" [style.width.%]="getTimerProgressPct(order)"></div>
-                  </div>
-                } @else {
-                  <div class="live-timer-head">
-                    <span class="live-timer-target">Manual mode — want automatic status completion?</span>
-                    <button
-                      type="button"
-                      class="mini-timer-btn"
-                      (click)="acceptOrder(order.id, $event, getSelectedMins(order.id))">
-                      ⏱️ Start {{ getSelectedMins(order.id) }}m Auto-Timer
-                    </button>
-                  </div>
-                }
+                </div>
+                <div class="live-progress-track">
+                  <div class="live-progress-fill" [style.width.%]="getTimerProgressPct(order)"></div>
+                </div>
               </div>
             }
 
-            <!-- Action Buttons Footer -->
+            <!-- Action Buttons Footer (min 44px touch targets) -->
             <div class="order-card-actions" (click)="$event.stopPropagation()">
               @if (order.status === 'New') {
                 <button type="button" class="btn-reject" (click)="rejectOrder(order.id, $event)">
                   Reject
                 </button>
                 <button type="button" class="btn-accept" (click)="acceptOrder(order.id, $event)">
-                  <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                  Confirm &amp; Start {{ getSelectedMins(order.id) }}m Timer
+                  Accept Order
                 </button>
               } @else if (order.status === 'Preparing') {
-                <button type="button" class="btn-secondary" (click)="openOrderDetails(order.id)">
-                  View Details
-                </button>
-                <button type="button" class="btn-ready" (click)="markReady(order.id, $event)">
-                  Mark as Ready
+                <button type="button" class="btn-ready full" (click)="markReady(order.id, $event)">
+                  <span>Mark Ready</span>
+                  <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                    <polyline points="12 5 19 12 12 19"/>
+                  </svg>
                 </button>
               } @else if (order.status === 'Ready') {
-                <button type="button" class="btn-secondary" (click)="openOrderDetails(order.id)">
-                  View Details
-                </button>
                 @if (order.fulfilmentType !== 'Home Delivery') {
-                  <button type="button" class="btn-ready" (click)="markCompleted(order.id, $event)">
-                    Handover / Complete ✓
+                  <button type="button" class="btn-handover full" (click)="markCompleted(order.id, $event)">
+                    Handover / Complete
                   </button>
                 } @else {
-                  <button type="button" class="btn-ready" (click)="markOutForDelivery(order.id, $event)">
-                    🛵 Out for Delivery
+                  <button type="button" class="btn-ready full" (click)="markOutForDelivery(order.id, $event)">
+                    <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="1" y="3" width="15" height="13"/>
+                      <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
+                      <circle cx="5.5" cy="18.5" r="2.5"/>
+                      <circle cx="18.5" cy="18.5" r="2.5"/>
+                    </svg>
+                    <span>Out for Delivery</span>
                   </button>
                 }
               } @else if (order.status === 'Out for Delivery') {
-                <button type="button" class="btn-secondary" (click)="openOrderDetails(order.id)">
-                  View Details
-                </button>
-                <button type="button" class="btn-ready" (click)="markCompleted(order.id, $event)">
-                  ✓ Mark Delivered
+                <button type="button" class="btn-ready full" (click)="markCompleted(order.id, $event)">
+                  Mark Delivered
                 </button>
               } @else {
-                <span class="badge-completed">✓ Completed</span>
+                <span class="badge-completed">Completed</span>
                 <button type="button" class="btn-secondary" (click)="openOrderDetails(order.id)">
                   View Details
                 </button>
@@ -364,72 +313,70 @@
   }
 
   <!-- ============================================== -->
-  <!-- TAB 2: ORDER HISTORY (Screen 14)               -->
+  <!-- TAB 2: ORDER HISTORY                           -->
   <!-- ============================================== -->
   @if (subTab() === 'history') {
     <section class="history-section">
-      <!-- 4 KPI Summary Cards -->
+      <!-- 4 Real KPI Summary Cards -->
       <div class="history-kpis-grid">
-        <div class="kpi-card purple-tint">
+        <div class="kpi-card">
           <span class="kpi-label">Total Orders</span>
-          <strong class="kpi-number">48</strong>
+          <strong class="kpi-number">{{ historyStats().total }}</strong>
           <span class="kpi-sub">All channels</span>
         </div>
 
-        <div class="kpi-card emerald-tint">
+        <div class="kpi-card">
           <span class="kpi-label">Completed</span>
-          <strong class="kpi-number emerald">42</strong>
-          <span class="kpi-sub">87.5% success rate</span>
+          <strong class="kpi-number emerald">{{ historyStats().completed }}</strong>
+          <span class="kpi-sub">{{ historyStats().successRate }}% success rate</span>
         </div>
 
-        <div class="kpi-card rose-tint">
+        <div class="kpi-card">
           <span class="kpi-label">Cancelled</span>
-          <strong class="kpi-number rose">6</strong>
-          <span class="kpi-sub">Rejected / abandoned</span>
+          <strong class="kpi-number rose">{{ historyStats().cancelled }}</strong>
+          <span class="kpi-sub">Rejected / cancelled</span>
         </div>
 
-        <div class="kpi-card royal-tint">
+        <div class="kpi-card">
           <span class="kpi-label">Total Sales</span>
-          <strong class="kpi-number purple">₹24,860</strong>
-          <span class="kpi-sub">+18% vs last month</span>
+          <strong class="kpi-number purple">₹{{ historyStats().sales | number:'1.0-0' }}</strong>
+          <span class="kpi-sub">Completed orders</span>
         </div>
       </div>
 
       <!-- History Toolbar -->
       <div class="history-toolbar">
-        <!-- Filter Tabs -->
         <div class="filter-pills-scroll">
-          <button 
-            type="button" 
-            class="filter-pill" 
+          <button
+            type="button"
+            class="filter-pill"
             [class.active]="historyFilter() === 'All'"
             (click)="setHistoryFilter('All')">
             All
           </button>
-          <button 
-            type="button" 
-            class="filter-pill" 
+          <button
+            type="button"
+            class="filter-pill"
             [class.active]="historyFilter() === 'Completed'"
             (click)="setHistoryFilter('Completed')">
             Completed
           </button>
-          <button 
-            type="button" 
-            class="filter-pill" 
+          <button
+            type="button"
+            class="filter-pill"
             [class.active]="historyFilter() === 'Cancelled'"
             (click)="setHistoryFilter('Cancelled')">
             Cancelled
           </button>
-          <button 
-            type="button" 
-            class="filter-pill" 
+          <button
+            type="button"
+            class="filter-pill"
             [class.active]="historyFilter() === 'Returned'"
             (click)="setHistoryFilter('Returned')">
             Returned
           </button>
         </div>
 
-        <!-- Date Range & Export -->
         <div class="history-actions-group">
           <div class="date-dropdown-pill">
             <svg viewBox="0 0 24 24" class="pill-svg" fill="none" stroke="currentColor" stroke-width="2">
@@ -439,9 +386,6 @@
               <line x1="3" y1="10" x2="21" y2="10"/>
             </svg>
             <span>{{ dateRange() }}</span>
-            <svg viewBox="0 0 24 24" class="caret-svg" fill="none" stroke="currentColor" stroke-width="2.5">
-              <polyline points="6 9 12 15 18 9"/>
-            </svg>
           </div>
 
           <button type="button" class="btn-export" (click)="exportReport()">
@@ -455,24 +399,24 @@
         </div>
       </div>
 
-      <!-- Past Orders Table / Card List -->
+      <!-- Past Orders List -->
       <div class="past-orders-list">
         @for (item of filteredHistory(); track item.id) {
-          <div class="past-order-row">
+          <div class="past-order-row" (click)="openOrderDetails(item.id)">
             <div class="past-lead">
               <div class="past-id-col">
-                <strong class="past-id">{{ item.id }}</strong>
-                <span class="past-datetime">{{ item.date }} • {{ item.time }}</span>
+                <strong class="past-id">#{{ item.id.replace('#', '') }}</strong>
+                <span class="past-datetime">{{ item.date }} · {{ item.time }}</span>
               </div>
-              <span class="past-items-badge">{{ item.itemsCount }} items</span>
+              <span class="past-items-badge">{{ item.itemsCount }} {{ item.itemsCount === 1 ? 'item' : 'items' }}</span>
             </div>
 
             <div class="past-trail">
               <span class="past-status-badge" [class.cancelled]="item.status === 'Cancelled'">
                 {{ item.status }}
               </span>
-              <strong class="past-amount">₹{{ item.amount }}</strong>
-              <button type="button" class="btn-icon-receipt" title="Print Bill" (click)="exportReport()">
+              <strong class="past-amount">₹{{ item.amount | number:'1.0-0' }}</strong>
+              <button type="button" class="btn-icon-receipt" title="Export CSV" (click)="$event.stopPropagation(); exportReport()">
                 <svg viewBox="0 0 24 24" class="receipt-svg" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="6 9 6 2 18 2 18 9"/>
                   <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
@@ -480,6 +424,11 @@
                 </svg>
               </button>
             </div>
+          </div>
+        } @empty {
+          <div class="empty-state-card">
+            <h3>No past orders yet</h3>
+            <p>Completed and cancelled orders will appear here automatically.</p>
           </div>
         }
       </div>

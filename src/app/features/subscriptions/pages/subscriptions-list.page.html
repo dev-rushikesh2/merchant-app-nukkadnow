@@ -1,19 +1,14 @@
 <div class="subs-page">
-  <!-- Header -->
+  <!-- Single-Row Header -->
   <header class="page-header">
     <div class="header-content">
-      <div class="badge-row">
-        <span class="badge badge-accent">SaaS Platform Plans</span>
-        <span class="badge badge-success">
-          <span class="status-dot"></span>
-          Active Subscription
-        </span>
-      </div>
-      <h1>Subscription Plans & Quota Limits</h1>
-      <p class="subtitle">
-        Transparent pricing built for independent neighborhood merchants. Scalable with your store's growth.
-      </p>
+      <h1>Plans &amp; Billing</h1>
+      <p class="subtitle">Subscription plans &amp; quota limits</p>
     </div>
+    <span class="badge-active-pill">
+      <span class="status-dot"></span>
+      <span>Active</span>
+    </span>
   </header>
 
   @if (store.upgradeSuccess(); as msg) {
@@ -25,355 +20,212 @@
 
   @if (store.subscription().isInGracePeriod) {
     <div class="alert-grace">
-      <span class="grace-icon">⚠️</span>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
       <div class="grace-text">
-        <strong>Billing Grace Period Active:</strong> Last renewal attempt was unsuccessful. You have
-        <strong>{{ store.subscription().gracePeriodDaysRemaining }} days</strong> remaining to update payment methods.
-        Your store, menu, and incoming orders remain 100% active.
+        <strong>Grace Period Active:</strong> {{ store.subscription().gracePeriodDaysRemaining }} days left to update payment. Your store remains active.
       </div>
     </div>
   }
 
-  <!-- Current Plan & Quota Usage Cockpit -->
+  <!-- Compact Purple-Tinted Current Plan Summary Card -->
   <section class="current-plan-cockpit">
-    <div class="cockpit-header">
-      <div class="plan-summary">
-        <div class="plan-badge-row">
-          <span class="current-plan-badge">
-            <span class="dot-pulse"></span>
-            CURRENT PLAN: {{ store.subscription().currentTier.replace('_', ' ') }}
-          </span>
-          <span class="billing-tag">Auto-Renew Enabled</span>
-        </div>
-        <div class="price-row">
-          <h2 class="current-price">{{ formatPrice(store.subscription().pricePaise) }}</h2>
-          <span class="renewal-notice">Next auto-renewal on <strong>{{ store.subscription().nextRenewalDate }}</strong></span>
-        </div>
-      </div>
+    <div class="cockpit-top-row">
+      <strong class="current-plan-title">
+        Current Plan: {{ store.subscription().currentTier === 'STARTER' ? 'Starter (Free)' : store.subscription().currentTier.replace('_', ' ') }}
+      </strong>
+      <span class="renewal-inline">Next renewal: {{ store.subscription().nextRenewalDate || '—' }}</span>
     </div>
 
-    <!-- Resource Quotas Grid -->
-    <div class="quotas-section">
-      <h3 class="quotas-heading">Resource & Quota Allocations</h3>
-      <div class="quotas-grid">
-        <!-- Outlets -->
-        <div class="meter-card">
-          <div class="meter-top">
-            <div class="meter-icon-label">
-              <span class="meter-icon">🏪</span>
-              <span class="meter-name">Outlets & Branches</span>
-            </div>
-            <span class="meter-fraction">
-              <strong>{{ store.subscription().quotas.outletsUsed }}</strong> / {{ store.subscription().quotas.outletsLimit }}
-            </span>
-          </div>
-          <div class="meter-bar-track">
-            <div 
-              class="meter-bar-fill" 
-              [style.width.%]="getMeterPercent(store.subscription().quotas.outletsUsed, store.subscription().quotas.outletsLimit)">
-            </div>
-          </div>
-          <div class="meter-bottom">
-            <span class="meter-status">
-              {{ store.subscription().quotas.outletsUsed >= store.subscription().quotas.outletsLimit ? 'At limit' : 'Available' }}
-            </span>
-            <span class="meter-percent">
-              {{ getMeterPercent(store.subscription().quotas.outletsUsed, store.subscription().quotas.outletsLimit) }}%
-            </span>
-          </div>
+    <!-- 3-Column Horizontal Mini Quota Strip -->
+    <div class="quotas-grid">
+      <div class="meter-card">
+        <div class="meter-top">
+          <span class="meter-name">Outlets</span>
+          <span class="meter-fraction"><strong>{{ store.subscription().quotas.outletsUsed }}</strong>/{{ store.subscription().quotas.outletsLimit }}</span>
         </div>
+        <div class="meter-bar-track">
+          <div class="meter-bar-fill amber" [style.width.%]="getMeterPercent(store.subscription().quotas.outletsUsed, store.subscription().quotas.outletsLimit)"></div>
+        </div>
+        <span class="meter-status">
+          {{ store.subscription().quotas.outletsUsed >= store.subscription().quotas.outletsLimit ? 'At limit' : 'Available' }}
+        </span>
+      </div>
 
-        <!-- Staff Logins -->
-        <div class="meter-card">
-          <div class="meter-top">
-            <div class="meter-icon-label">
-              <span class="meter-icon">👥</span>
-              <span class="meter-name">Staff Accounts</span>
-            </div>
-            <span class="meter-fraction">
-              <strong>{{ store.subscription().quotas.staffUsed }}</strong> / {{ store.subscription().quotas.staffLimit >= 9999 ? '∞' : store.subscription().quotas.staffLimit }}
-            </span>
-          </div>
-          <div class="meter-bar-track">
-            <div 
-              class="meter-bar-fill" 
-              [style.width.%]="getMeterPercent(store.subscription().quotas.staffUsed, store.subscription().quotas.staffLimit)">
-            </div>
-          </div>
-          <div class="meter-bottom">
-            <span class="meter-status">
-              {{ (store.subscription().quotas.staffLimit - store.subscription().quotas.staffUsed) }} seats open
-            </span>
-            <span class="meter-percent">
-              {{ getMeterPercent(store.subscription().quotas.staffUsed, store.subscription().quotas.staffLimit) }}%
-            </span>
-          </div>
+      <div class="meter-card">
+        <div class="meter-top">
+          <span class="meter-name">Staff</span>
+          <span class="meter-fraction"><strong>{{ store.subscription().quotas.staffUsed }}</strong>/{{ store.subscription().quotas.staffLimit >= 9999 ? '∞' : store.subscription().quotas.staffLimit }}</span>
         </div>
+        <div class="meter-bar-track">
+          <div class="meter-bar-fill purple" [style.width.%]="getMeterPercent(store.subscription().quotas.staffUsed, store.subscription().quotas.staffLimit)"></div>
+        </div>
+        <span class="meter-status">
+          {{ store.subscription().quotas.staffLimit >= 9999 ? 'Unlimited' : ((store.subscription().quotas.staffLimit - store.subscription().quotas.staffUsed) + ' open') }}
+        </span>
+      </div>
 
-        <!-- Catalogue Products -->
-        <div class="meter-card">
-          <div class="meter-top">
-            <div class="meter-icon-label">
-              <span class="meter-icon">📦</span>
-              <span class="meter-name">Catalogue Items</span>
-            </div>
-            <span class="meter-fraction">
-              <strong>{{ store.subscription().quotas.productsUsed }}</strong> / {{ store.subscription().quotas.productsLimit >= 9999 ? 'Unlimited' : store.subscription().quotas.productsLimit }}
-            </span>
-          </div>
-          <div class="meter-bar-track">
-            <div 
-              class="meter-bar-fill emerald" 
-              [style.width.%]="store.subscription().quotas.productsLimit >= 9999 ? 100 : getMeterPercent(store.subscription().quotas.productsUsed, store.subscription().quotas.productsLimit)">
-            </div>
-          </div>
-          <div class="meter-bottom">
-            <span class="meter-status text-emerald">
-              {{ store.subscription().quotas.productsLimit >= 9999 ? 'Unlimited active' : 'Capped' }}
-            </span>
-            <span class="meter-percent text-emerald">Active</span>
-          </div>
+      <div class="meter-card">
+        <div class="meter-top">
+          <span class="meter-name">Products</span>
+          <span class="meter-fraction"><strong>{{ store.subscription().quotas.productsUsed }}</strong>/{{ store.subscription().quotas.productsLimit >= 9999 ? '∞' : store.subscription().quotas.productsLimit }}</span>
         </div>
+        <div class="meter-bar-track">
+          <div class="meter-bar-fill emerald" [style.width.%]="store.subscription().quotas.productsLimit >= 9999 ? 100 : getMeterPercent(store.subscription().quotas.productsUsed, store.subscription().quotas.productsLimit)"></div>
+        </div>
+        <span class="meter-status">
+          {{ store.subscription().quotas.productsLimit >= 9999 ? 'Unlimited' : 'Active' }}
+        </span>
       </div>
     </div>
   </section>
 
-  <!-- Cycle Switcher -->
-  <div class="plans-control-header">
-    <div class="plans-title-col">
-      <h2 class="section-title">Select a Plan That Fits Your Scale</h2>
-      <p class="section-desc">Zero commissions on orders. Keep 100% of your earnings.</p>
-    </div>
-
-    <div class="cycle-toggle-group">
-      <button 
-        type="button" 
-        class="cycle-btn" 
+  <!-- Centered Billing Cycle Toggle -->
+  <div class="cycle-toggle-wrap">
+    <div class="cycle-toggle-group" role="tablist" aria-label="Billing cycle">
+      <button
+        type="button"
+        class="cycle-btn"
         [class.active]="billingCycle() === 'MONTHLY'"
         (click)="setBillingCycle('MONTHLY')">
         Monthly
       </button>
-      <button 
-        type="button" 
-        class="cycle-btn" 
+      <button
+        type="button"
+        class="cycle-btn"
         [class.active]="billingCycle() === 'ANNUAL'"
         (click)="setBillingCycle('ANNUAL')">
-        Annual
+        <span>Annual</span>
         <span class="save-tag">SAVE 20%</span>
       </button>
     </div>
   </div>
 
-  <!-- Plans Grid -->
+  <!-- Responsive Plan Cards Grid -->
   <div class="plans-grid">
-    <!-- Starter Tier -->
-    <div class="plan-card" [class.is-current]="store.subscription().currentTier === 'STARTER'">
-      <div class="plan-header-box">
-        <div class="plan-type-badge">STARTER</div>
+    <!-- Starter Pilot -->
+    <article class="plan-card" [class.is-current]="store.subscription().currentTier === 'STARTER'">
+      <div class="plan-top-line">
         <h3 class="plan-name">Starter Pilot</h3>
-        <p class="plan-desc">For home sellers, seasonal makers, and single counter stalls starting their digital journey.</p>
-        <div class="price-box">
-          <span class="plan-price">{{ getPlanDisplayPrice('STARTER') }}</span>
-          <span class="plan-interval">/ month</span>
-        </div>
+        @if (store.subscription().currentTier === 'STARTER') {
+          <span class="current-pill">Current Plan</span>
+        }
+      </div>
+      <div class="price-box">
+        <span class="plan-price">{{ getPlanDisplayPrice('STARTER') }}</span>
+        <span class="plan-interval">/ month</span>
       </div>
 
-      <div class="plan-features">
-        <span class="features-title">WHAT'S INCLUDED:</span>
-        <div class="feature-item">
-          <span class="feat-check">✓</span>
-          <span><strong>1 Store Outlet</strong></span>
-        </div>
-        <div class="feature-item">
-          <span class="feat-check">✓</span>
-          <span><strong>2 Staff Logins</strong> (Owner + Cashier)</span>
-        </div>
-        <div class="feature-item">
-          <span class="feat-check">✓</span>
-          <span>Up to <strong>50 Products</strong></span>
-        </div>
-        <div class="feature-item">
-          <span class="feat-check">✓</span>
-          <span>Counter Walk-in POS & Soundbox Chime</span>
-        </div>
-        <div class="feature-item">
-          <span class="feat-check">✓</span>
-          <span>Direct WhatsApp Order Notifications</span>
-        </div>
-        <div class="feature-item muted">
-          <span class="feat-cross">✕</span>
-          <span>Advanced Analytics & Heatmaps</span>
-        </div>
-        <div class="feature-item muted">
-          <span class="feat-cross">✕</span>
-          <span>In-House Geofenced Delivery</span>
-        </div>
-      </div>
+      <ul class="plan-features">
+        <li><span class="feat-check">✓</span><span>1 Store Outlet</span></li>
+        <li><span class="feat-check">✓</span><span>2 Staff Logins (Owner + Cashier)</span></li>
+        <li><span class="feat-check">✓</span><span>Up to 50 Products</span></li>
+        <li><span class="feat-check">✓</span><span>Walk-in POS &amp; Soundbox Chime</span></li>
+      </ul>
 
       <div class="plan-action-box">
         @if (store.subscription().currentTier === 'STARTER') {
-          <div class="current-plan-indicator">
-            <span class="check-icon">✓</span>
-            <span>Current Active Plan</span>
-          </div>
+          <div class="current-plan-indicator">✓ Current Active Plan</div>
         } @else {
-          <button 
-            type="button" 
-            class="btn-downgrade" 
-            (click)="upgrade('STARTER')">
+          <button type="button" class="btn-downgrade" (click)="upgrade('STARTER')">
             Downgrade to Starter
           </button>
         }
       </div>
-    </div>
+    </article>
 
-    <!-- Pro Retailer Tier (Featured) -->
-    <div class="plan-card popular-card" [class.is-current]="store.subscription().currentTier === 'PRO'">
-      <div class="popular-ribbon">
-        <span>★ MOST POPULAR</span>
-      </div>
-
-      <div class="plan-header-box">
-        <div class="plan-type-badge highlight">RECOMMENDED</div>
+    <!-- Pro Retailer (Featured Purple) -->
+    <article class="plan-card popular-card" [class.is-current]="store.subscription().currentTier === 'PRO'">
+      <div class="plan-top-line">
         <h3 class="plan-name">Pro Retailer</h3>
-        <p class="plan-desc">Ideal for neighborhood grocery, sweet marts, bakeries, cafes, and daily provision stores.</p>
-        <div class="price-box">
-          <span class="plan-price">{{ getPlanDisplayPrice('PRO') }}</span>
-          <span class="plan-interval">/ month</span>
-        </div>
-        @if (getAnnualSavingsLabel('PRO'); as savings) {
-          <span class="annual-saving-pill">{{ savings }}</span>
-        }
+        <span class="popular-pill">★ MOST POPULAR</span>
       </div>
+      <div class="price-box">
+        <span class="plan-price purple">{{ getPlanDisplayPrice('PRO') }}</span>
+        <span class="plan-interval">/ month</span>
+      </div>
+      <p class="plan-desc">Ideal for grocery, sweet marts, bakeries &amp; daily provision stores</p>
+      @if (getAnnualSavingsLabel('PRO'); as savings) {
+        <span class="annual-saving-pill">{{ savings }}</span>
+      }
 
-      <div class="plan-features">
-        <span class="features-title">EVERYTHING IN STARTER, PLUS:</span>
-        <div class="feature-item">
-          <span class="feat-check highlight">✓</span>
-          <span><strong>1 Store Outlet</strong> (High Throughput)</span>
-        </div>
-        <div class="feature-item">
-          <span class="feat-check highlight">✓</span>
-          <span><strong>5 Staff Logins</strong> with 4-Digit PIN Switch</span>
-        </div>
-        <div class="feature-item">
-          <span class="feat-check highlight">✓</span>
-          <span><strong>Unlimited Products & Categories</strong></span>
-        </div>
-        <div class="feature-item">
-          <span class="feat-check highlight">✓</span>
-          <span><strong>Peak Rush Hours</strong> Telemetry & Heatmap</span>
-        </div>
-        <div class="feature-item">
-          <span class="feat-check highlight">✓</span>
-          <span><strong>Store Self-Delivery</strong> with Pincode Filter</span>
-        </div>
-        <div class="feature-item">
-          <span class="feat-check highlight">✓</span>
-          <span><strong>Table & Counter QR Standee</strong> Generator</span>
-        </div>
-      </div>
+      <ul class="plan-features">
+        <li><span class="feat-check">✓</span><span>1 Store Outlet (High Throughput)</span></li>
+        <li><span class="feat-check">✓</span><span>5 Staff Logins (4-Digit PIN Switch)</span></li>
+        <li><span class="feat-check">✓</span><span>Unlimited Products &amp; Categories</span></li>
+        <li><span class="feat-check">✓</span><span>Store Self-Delivery &amp; Pincode Filters</span></li>
+        <li><span class="feat-check">✓</span><span>Table &amp; Counter QR Standees</span></li>
+      </ul>
 
       <div class="plan-action-box">
         @if (store.subscription().currentTier === 'PRO') {
-          <div class="current-plan-indicator highlight">
-            <span class="check-icon">✓</span>
-            <span>Current Active Plan</span>
-          </div>
+          <div class="current-plan-indicator">✓ Current Active Plan</div>
         } @else {
-          <button 
-            type="button" 
-            class="btn-primary-plan" 
-            (click)="upgrade('PRO')">
-            Upgrade to Pro
+          <button type="button" class="btn-primary-plan" (click)="upgrade('PRO')">
+            <span>Upgrade to Pro</span>
+            <span aria-hidden="true">→</span>
           </button>
         }
       </div>
-    </div>
+    </article>
 
     <!-- Multi-Outlet Enterprise -->
-    <div class="plan-card" [class.is-current]="store.subscription().currentTier === 'MULTI_OUTLET'">
-      <div class="plan-header-box">
-        <div class="plan-type-badge">ENTERPRISE</div>
+    <article class="plan-card" [class.is-current]="store.subscription().currentTier === 'MULTI_OUTLET'">
+      <div class="plan-top-line">
         <h3 class="plan-name">Multi-Outlet Enterprise</h3>
-        <p class="plan-desc">For multi-branch sweet chains, franchises, central kitchens, and expanding retail brands.</p>
-        <div class="price-box">
-          <span class="plan-price">{{ getPlanDisplayPrice('MULTI_OUTLET') }}</span>
-          <span class="plan-interval">/ month</span>
-        </div>
-        @if (getAnnualSavingsLabel('MULTI_OUTLET'); as savings) {
-          <span class="annual-saving-pill">{{ savings }}</span>
-        }
       </div>
+      <div class="price-box">
+        <span class="plan-price">{{ getPlanDisplayPrice('MULTI_OUTLET') }}</span>
+        <span class="plan-interval">/ month</span>
+      </div>
+      <p class="plan-desc">For multi-branch chains, franchises &amp; central kitchens</p>
+      @if (getAnnualSavingsLabel('MULTI_OUTLET'); as savings) {
+        <span class="annual-saving-pill">{{ savings }}</span>
+      }
 
-      <div class="plan-features">
-        <span class="features-title">FOR GROWING RETAIL CHAINS:</span>
-        <div class="feature-item">
-          <span class="feat-check">✓</span>
-          <span><strong>Up to 5 Outlets</strong> & Central Cloud Kitchens</span>
-        </div>
-        <div class="feature-item">
-          <span class="feat-check">✓</span>
-          <span><strong>Unlimited Staff Seats</strong> Across Outlets</span>
-        </div>
-        <div class="feature-item">
-          <span class="feat-check">✓</span>
-          <span><strong>Consolidated Multi-Branch</strong> Analytics</span>
-        </div>
-        <div class="feature-item">
-          <span class="feat-check">✓</span>
-          <span><strong>Inter-Outlet Inventory Transfers</strong></span>
-        </div>
-        <div class="feature-item">
-          <span class="feat-check">✓</span>
-          <span><strong>Automated GST Tax Invoicing</strong> Ledger</span>
-        </div>
-        <div class="feature-item">
-          <span class="feat-check">✓</span>
-          <span><strong>Dedicated 24/7 Operations Support</strong></span>
-        </div>
-      </div>
+      <ul class="plan-features">
+        <li><span class="feat-check">✓</span><span>Up to 5 Outlets &amp; Central Kitchens</span></li>
+        <li><span class="feat-check">✓</span><span>Unlimited Staff Seats Across Outlets</span></li>
+        <li><span class="feat-check">✓</span><span>Consolidated Multi-Branch Analytics</span></li>
+        <li><span class="feat-check">✓</span><span>Inter-Outlet Inventory Transfers</span></li>
+        <li><span class="feat-check">✓</span><span>Dedicated 24/7 Operations Support</span></li>
+      </ul>
 
       <div class="plan-action-box">
         @if (store.subscription().currentTier === 'MULTI_OUTLET') {
-          <div class="current-plan-indicator">
-            <span class="check-icon">✓</span>
-            <span>Current Active Plan</span>
-          </div>
+          <div class="current-plan-indicator">✓ Current Active Plan</div>
         } @else {
-          <button 
-            type="button" 
-            class="btn-upgrade-secondary" 
-            (click)="upgrade('MULTI_OUTLET')">
+          <button type="button" class="btn-upgrade-secondary" (click)="upgrade('MULTI_OUTLET')">
             Upgrade to Multi-Outlet
           </button>
         }
       </div>
-    </div>
+    </article>
   </div>
 
-  <!-- Trust & Guarantees Strip -->
+  <!-- Compact Trust Badges Footer -->
   <section class="trust-guarantees-strip">
     <div class="trust-item">
-      <span class="trust-icon">🛡️</span>
-      <div class="trust-text">
-        <strong>Zero Order Commissions</strong>
-        <span>100% of customer payments go directly to your registered bank account.</span>
-      </div>
+      <svg viewBox="0 0 24 24" class="trust-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+      </svg>
+      <span>Zero Order Commissions</span>
     </div>
     <div class="trust-item">
-      <span class="trust-icon">🔄</span>
-      <div class="trust-text">
-        <strong>Cancel Anytime</strong>
-        <span>No lock-in contracts or exit penalties. Switch or pause your subscription anytime.</span>
-      </div>
+      <svg viewBox="0 0 24 24" class="trust-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="23 4 23 10 17 10"/>
+        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+      </svg>
+      <span>Cancel Anytime</span>
     </div>
     <div class="trust-item">
-      <span class="trust-icon">🇮🇳</span>
-      <div class="trust-text">
-        <strong>Instant UPI AutoPay</strong>
-        <span>Supports GPay, PhonePe, Paytm, and Netbanking with GST compliant tax invoices.</span>
-      </div>
+      <svg viewBox="0 0 24 24" class="trust-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+      </svg>
+      <span>Instant UPI AutoPay</span>
     </div>
   </section>
 </div>

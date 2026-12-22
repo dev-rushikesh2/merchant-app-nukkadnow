@@ -101,16 +101,13 @@ import { ProductItem, ProductVariant } from '../models/catalogue-view.model';
               <div class="field-row">
                 <div class="field-group">
                   <label class="field-label">Category <span class="required">*</span></label>
-                  <select 
-                    class="field-select" 
+                  <select
+                    class="field-select"
                     [ngModel]="category()"
                     (ngModelChange)="category.set($event)">
-                    <option value="Sweets & Snacks">Sweets & Snacks</option>
-                    <option value="Fresh Meals & Tiffin">Fresh Meals & Tiffin</option>
-                    <option value="Bakery & Cakes">Bakery & Cakes</option>
-                    <option value="Dairy & Milk">Dairy & Milk</option>
-                    <option value="Grocery & Kirana">Grocery & Kirana</option>
-                    <option value="Beverages & Chai">Beverages & Chai</option>
+                    @for (catOpt of categoryOptions(); track catOpt) {
+                      <option [value]="catOpt">{{ catOpt }}</option>
+                    }
                   </select>
                 </div>
 
@@ -371,8 +368,12 @@ import { ProductItem, ProductVariant } from '../models/catalogue-view.model';
     .product-form-viewport {
       display: flex;
       flex-direction: column;
-      gap: clamp(16px, 2.5vw, 24px);
+      gap: 14px;
       width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      overflow-x: clip;
+      padding-bottom: 24px;
     }
 
     .form-nav {
@@ -467,11 +468,15 @@ import { ProductItem, ProductVariant } from '../models/catalogue-view.model';
     /* Grid Layout */
     .form-grid {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: clamp(16px, 2.5vw, 24px);
+      grid-template-columns: minmax(0, 1fr);
+      gap: clamp(14px, 2.5vw, 22px);
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
 
       @media (min-width: 992px) {
-        grid-template-columns: 1fr 380px;
+        grid-template-columns: minmax(0, 1fr) 360px;
       }
     }
 
@@ -479,15 +484,21 @@ import { ProductItem, ProductVariant } from '../models/catalogue-view.model';
     .grid-side {
       display: flex;
       flex-direction: column;
-      gap: clamp(16px, 2.5vw, 20px);
+      gap: clamp(14px, 2.5vw, 18px);
+      min-width: 0;
+      max-width: 100%;
     }
 
     .form-card {
       background: #FFFFFF;
       border: 1.5px solid #EDE9FE;
       border-radius: 16px;
-      padding: clamp(16px, 2.5vw, 24px);
+      padding: clamp(14px, 2.5vw, 22px);
       box-shadow: 0 1px 4px rgba(109, 40, 217, 0.03);
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+      overflow: hidden;
     }
 
     .card-title {
@@ -591,8 +602,11 @@ import { ProductItem, ProductVariant } from '../models/catalogue-view.model';
     }
 
     .upload-dropzone {
-      width: 100px;
-      height: 100px;
+      width: 108px;
+      height: 108px;
+      padding: 8px;
+      box-sizing: border-box;
+      text-align: center;
       border: 2px dashed #CBD5E1;
       border-radius: 12px;
       display: flex;
@@ -613,30 +627,37 @@ import { ProductItem, ProductVariant } from '../models/catalogue-view.model';
       width: 24px;
       height: 24px;
       color: #6D28D9;
+      flex-shrink: 0;
     }
 
     .upload-text {
       font-size: 11px;
       font-weight: 700;
       color: #6D28D9;
+      line-height: 1.2;
     }
 
     .upload-sub {
-      font-size: 8px;
+      font-size: 9px;
       color: #94A3B8;
+      line-height: 1.25;
+      text-align: center;
     }
 
     /* Form Fields */
     .form-fields {
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
+      min-width: 0;
     }
 
     .field-group {
       display: flex;
       flex-direction: column;
       gap: 6px;
+      min-width: 0;
+      max-width: 100%;
     }
 
     .field-label {
@@ -657,6 +678,10 @@ import { ProductItem, ProductVariant } from '../models/catalogue-view.model';
     .field-input,
     .field-select,
     .field-textarea {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       padding: 10px 14px;
       border: 1.5px solid #CBD5E1;
       border-radius: 10px;
@@ -789,12 +814,16 @@ import { ProductItem, ProductVariant } from '../models/catalogue-view.model';
 
     .variant-row {
       display: grid;
-      grid-template-columns: 2fr 1.2fr 1fr 32px;
-      gap: 8px;
+      grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.1fr) minmax(0, 0.9fr) 30px;
+      gap: 6px;
       align-items: center;
+      min-width: 0;
     }
 
     .var-input {
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       padding: 8px 10px;
       border: 1px solid #CBD5E1;
       border-radius: 8px;
@@ -821,7 +850,9 @@ import { ProductItem, ProductVariant } from '../models/catalogue-view.model';
     .stock-stepper-box {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 6px;
+      min-width: 0;
     }
 
     .step-btn {
@@ -982,6 +1013,26 @@ export class ProductFormPageComponent implements OnInit {
 
   readonly mrpPrice = signal<number>(50);
   readonly sellingPrice = signal<number>(40);
+
+  readonly categoryOptions = computed(() => {
+    const defaults = [
+      'Vegetables & Fruits',
+      'Grocery & Daily Needs',
+      'Dairy & Breakfast',
+      'Packaged Foods & Beverages',
+      'Sweets & Snacks',
+      'Fresh Meals & Tiffin',
+      'Bakery & Cakes',
+      'Dairy & Milk',
+      'Grocery & Kirana',
+      'Beverages & Chai',
+      'Personal Care & Hygiene',
+      'Household Essentials',
+    ];
+    const fromStore = this.store.categories().filter(c => c && c !== 'All');
+    const current = this.category()?.trim();
+    return Array.from(new Set([...(current ? [current] : []), ...fromStore, ...defaults]));
+  });
 
   readonly stockCount = signal<number>(25);
   readonly lowStockThreshold = signal<number>(5);

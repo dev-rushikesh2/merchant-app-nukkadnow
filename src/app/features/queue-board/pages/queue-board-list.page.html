@@ -2,131 +2,162 @@
   <!-- Announcement Banner -->
   @if (announcementToast()) {
     <aside class="announcement-banner" role="alert">
-      <span class="bell-icon">📢</span>
+      <svg viewBox="0 0 24 24" class="banner-svg" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+      </svg>
       <span class="announcement-text">{{ announcementToast() }}</span>
     </aside>
   }
 
-  <!-- Page Header -->
+  <!-- Single-Row Header -->
   <header class="kds-header">
-    <div class="header-titles">
-      <div class="title-badge-row">
-        <h1 class="page-title">Live Queue & Kitchen Display</h1>
-        <span class="live-pill">
-          <span class="pulse-dot"></span>
-          Live Sync
-        </span>
-      </div>
-      <p class="page-subtitle">Real-time token management for counter walk-ins, table QR, and online pickup orders.</p>
+    <div class="title-badge-row">
+      <h1 class="page-title">Live Queue</h1>
+      <span class="live-pill">
+        <span class="pulse-dot"></span>
+        Live Sync
+      </span>
     </div>
 
-    <!-- Header Actions -->
-    <div class="header-actions">
-      <button type="button" class="btn-call-next" (click)="callNextToken()">
-        <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2.5">
-          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-          <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+    <button
+      type="button"
+      class="btn-fullscreen-toggle"
+      (click)="toggleFullscreen()"
+      [title]="isFullscreen() ? 'Exit fullscreen' : 'Fullscreen TV mode'"
+      aria-label="Toggle fullscreen">
+      @if (isFullscreen()) {
+        <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
         </svg>
-        <span>Call Next Token</span>
-      </button>
-
-      <a routerLink="/walkin-orders" class="btn-new-walkin">
-        <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2.2">
-          <line x1="12" y1="5" x2="12" y2="19"/>
-          <line x1="5" y1="12" x2="19" y2="12"/>
-        </svg>
-        <span>+ Walk-in Order</span>
-      </a>
-
-      <button type="button" class="btn-fullscreen-toggle" (click)="toggleFullscreen()" title="Toggle Fullscreen TV Mode">
-        <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2">
+      } @else {
+        <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
         </svg>
-      </button>
-    </div>
+      }
+    </button>
   </header>
 
-  <!-- 4 KPI Metrics Row -->
+  <!-- Primary Action Row -->
+  <div class="primary-actions-row">
+    <button type="button" class="btn-call-next" (click)="callNextToken()">
+      <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+      </svg>
+      <span>Call Next Token</span>
+    </button>
+
+    <a routerLink="/walkin-orders" class="btn-new-walkin">
+      <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"/>
+        <line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      <span>Walk-in</span>
+    </a>
+  </div>
+
+  <!-- Compact 4-Column KPI Strip -->
   <section class="kpi-row" aria-label="Queue summary metrics">
-    <div class="kpi-card purple-tint">
-      <span class="kpi-label">In Live Queue</span>
+    <div class="kpi-card">
       <strong class="kpi-number">{{ inQueueCount() }}</strong>
-      <span class="kpi-sub">Waiting for prep/collection</span>
+      <span class="kpi-label">Queue</span>
+      <span class="kpi-sub">Waiting</span>
     </div>
 
-    <div class="kpi-card orange-tint">
-      <span class="kpi-label">Now Preparing</span>
-      <strong class="kpi-number orange">{{ preparingCount() }}</strong>
-      <span class="kpi-sub">In kitchen work</span>
+    <div class="kpi-card">
+      <strong class="kpi-number amber">{{ preparingCount() }}</strong>
+      <span class="kpi-label">Prep</span>
+      <span class="kpi-sub">In kitchen</span>
     </div>
 
-    <div class="kpi-card emerald-tint">
-      <span class="kpi-label">Ready for Pickup</span>
+    <div class="kpi-card">
       <strong class="kpi-number emerald">{{ readyCount() }}</strong>
-      <span class="kpi-sub">Tokens awaiting pickup</span>
+      <span class="kpi-label">Ready</span>
+      <span class="kpi-sub">Pickups</span>
     </div>
 
-    <div class="kpi-card slate-tint">
-      <span class="kpi-label">Completed Today</span>
-      <strong class="kpi-number">{{ completedToday() }}</strong>
-      <span class="kpi-sub">Avg handover 6.2 mins</span>
+    <div class="kpi-card">
+      <strong class="kpi-number blue">{{ completedToday() }}</strong>
+      <span class="kpi-label">Done</span>
+      <span class="kpi-sub">Today</span>
     </div>
   </section>
 
-  <!-- Filter & View Switcher Bar -->
+  <!-- Channel Filter Pills & Board/List Toggle -->
   <div class="queue-toolbar">
-    <!-- Channel Filter Pills -->
-    <div class="channel-filter-pills">
-      <button 
-        type="button" 
-        class="filter-pill" 
+    <div class="channel-filter-pills" role="tablist" aria-label="Filter by channel">
+      <button
+        type="button"
+        class="filter-pill"
         [class.active]="activeTypeFilter() === 'All'"
         (click)="activeTypeFilter.set('All')">
-        All Channels ({{ queueList().length }})
+        <svg viewBox="0 0 24 24" class="chip-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+          <polyline points="2 17 12 22 22 17"/>
+          <polyline points="2 12 12 17 22 12"/>
+        </svg>
+        <span>All ({{ queueList().length }})</span>
       </button>
-      <button 
-        type="button" 
-        class="filter-pill" 
+
+      <button
+        type="button"
+        class="filter-pill"
         [class.active]="activeTypeFilter() === 'Walk-in'"
         (click)="activeTypeFilter.set('Walk-in')">
-        🏪 Walk-in Counter
+        <svg viewBox="0 0 24 24" class="chip-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+        <span>Walk-in</span>
       </button>
-      <button 
-        type="button" 
-        class="filter-pill" 
+
+      <button
+        type="button"
+        class="filter-pill"
         [class.active]="activeTypeFilter() === 'Online'"
         (click)="activeTypeFilter.set('Online')">
-        📱 Online App
+        <svg viewBox="0 0 24 24" class="chip-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+          <line x1="12" y1="18" x2="12.01" y2="18"/>
+        </svg>
+        <span>Online</span>
       </button>
-      <button 
-        type="button" 
-        class="filter-pill" 
+
+      <button
+        type="button"
+        class="filter-pill"
         [class.active]="activeTypeFilter() === 'Table QR'"
         (click)="activeTypeFilter.set('Table QR')">
-        🍽️ Table QR
+        <svg viewBox="0 0 24 24" class="chip-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7"/>
+          <rect x="14" y="3" width="7" height="7"/>
+          <rect x="14" y="14" width="7" height="7"/>
+          <rect x="3" y="14" width="7" height="7"/>
+        </svg>
+        <span>Table QR</span>
       </button>
     </div>
 
-    <!-- Layout Switcher (Kanban vs List) -->
     <div class="layout-toggle-group">
-      <button 
-        type="button" 
-        class="layout-btn" 
+      <button
+        type="button"
+        class="layout-btn"
         [class.active]="viewLayout() === 'kanban'"
-        (click)="viewLayout.set('kanban')"
-        title="Kanban columns view">
+        (click)="viewLayout.set('kanban')">
         <svg viewBox="0 0 24 24" class="layout-svg" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="3" width="7" height="18" rx="1"/>
           <rect x="14" y="3" width="7" height="18" rx="1"/>
         </svg>
         <span>Board</span>
       </button>
-      <button 
-        type="button" 
-        class="layout-btn" 
+      <button
+        type="button"
+        class="layout-btn"
         [class.active]="viewLayout() === 'list'"
-        (click)="viewLayout.set('list')"
-        title="List table view">
+        (click)="viewLayout.set('list')">
         <svg viewBox="0 0 24 24" class="layout-svg" fill="none" stroke="currentColor" stroke-width="2">
           <line x1="8" y1="6" x2="21" y2="6"/>
           <line x1="8" y1="12" x2="21" y2="12"/>
@@ -141,11 +172,56 @@
   </div>
 
   <!-- ============================================== -->
-  <!-- VIEW 1: KANBAN COLUMNS VIEW                    -->
+  <!-- VIEW 1: RESPONSIVE KANBAN BOARD                -->
   <!-- ============================================== -->
   @if (viewLayout() === 'kanban') {
     <div class="kds-kanban-grid">
-      <!-- COLUMN 1: NOW PREPARING -->
+      <!-- COLUMN 1: IN QUEUE (Always visible on desktop/tablet; only when >0 on mobile) -->
+      <section class="kanban-column queue-col" [class.hide-empty-mobile]="queuedOrders().length === 0">
+        <div class="column-header">
+          <div class="col-title-group">
+            <span class="col-dot slate"></span>
+            <h2 class="col-title">In Queue</h2>
+          </div>
+          <span class="col-count-badge slate">{{ queuedOrders().length }}</span>
+        </div>
+
+        <div class="column-cards-list">
+          @for (ord of queuedOrders(); track ord.id) {
+            <article class="kds-token-card">
+              <div class="card-top-row">
+                <div class="token-id-group">
+                  <strong class="token-id">#{{ ord.token }}</strong>
+                  <span class="channel-tag" [ngClass]="ord.type.toLowerCase().replace(' ', '-')">
+                    {{ ord.type }}
+                  </span>
+                </div>
+                <span class="elapsed-label">{{ formatElapsed(ord) }}</span>
+              </div>
+
+              <div class="card-body-row">
+                <div class="card-meta-block">
+                  <span class="items-count-line">{{ ord.itemsCount }} {{ ord.itemsCount === 1 ? 'item' : 'items' }} · Token #{{ ord.token }}</span>
+                  <p class="items-text">{{ ord.itemsSummary }}</p>
+                </div>
+                <button type="button" class="btn-stage-purple" (click)="startPreparing(ord.id)">
+                  <span>Start Prep</span>
+                  <svg viewBox="0 0 24 24" class="action-svg" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                    <polyline points="12 5 19 12 12 19"/>
+                  </svg>
+                </button>
+              </div>
+            </article>
+          } @empty {
+            <div class="col-empty-card">
+              <span>No new orders waiting in queue.</span>
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- COLUMN 2: NOW PREPARING -->
       <section class="kanban-column preparing-col">
         <div class="column-header">
           <div class="col-title-group">
@@ -157,101 +233,89 @@
 
         <div class="column-cards-list">
           @for (ord of preparingOrders(); track ord.id) {
-            <article class="kds-token-card prep-card">
+            <article class="kds-token-card">
               <div class="card-top-row">
-                <div class="token-badge-large">{{ ord.token }}</div>
-                <div class="timer-pill" [class.urgent]="ord.timeRemainingMins <= 5">
-                  <svg viewBox="0 0 24 24" class="timer-svg" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"/>
-                    <polyline points="12 6 12 12 16 14"/>
-                  </svg>
-                  <span>{{ ord.timeRemainingMins }}m left</span>
+                <div class="token-id-group">
+                  <strong class="token-id">#{{ ord.token }}</strong>
+                  <span class="channel-tag" [ngClass]="ord.type.toLowerCase().replace(' ', '-')">
+                    {{ ord.type }}
+                  </span>
                 </div>
+                <span class="elapsed-label">{{ formatElapsed(ord) }}</span>
               </div>
 
-              <div class="customer-channel-row">
-                <span class="cust-name-sm">{{ ord.customerName }}</span>
-                <span class="channel-tag" [class]="ord.type.toLowerCase().replace(' ', '-')">
-                  {{ ord.type }}
-                </span>
-              </div>
-
-              <div class="items-summary-box">
-                <p class="items-text">{{ ord.itemsSummary }}</p>
-                <span class="items-count-tag">{{ ord.itemsCount }} items • ₹{{ ord.amount }}</span>
-              </div>
-
-              <div class="card-action-bar">
-                <button type="button" class="btn-mark-ready" (click)="markReady(ord.id)">
-                  <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <polyline points="20 6 9 17 4 12"/>
+              <div class="card-body-row">
+                <div class="card-meta-block">
+                  <span class="items-count-line">{{ ord.itemsCount }} {{ ord.itemsCount === 1 ? 'item' : 'items' }} · Token #{{ ord.token }}</span>
+                  <p class="items-text">{{ ord.itemsSummary }}</p>
+                </div>
+                <button type="button" class="btn-stage-purple" (click)="markReady(ord.id)">
+                  <span>Mark Ready</span>
+                  <svg viewBox="0 0 24 24" class="action-svg" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                    <polyline points="12 5 19 12 12 19"/>
                   </svg>
-                  Mark Ready
                 </button>
               </div>
             </article>
           } @empty {
             <div class="col-empty-card">
-              <span>All orders prepped! Kitchen is clear.</span>
+              <span>All orders prepped. Kitchen is clear.</span>
             </div>
           }
         </div>
       </section>
 
-      <!-- COLUMN 2: READY FOR PICKUP -->
+      <!-- COLUMN 3: READY FOR PICKUP -->
       <section class="kanban-column ready-col">
         <div class="column-header">
           <div class="col-title-group">
             <span class="col-dot emerald"></span>
-            <h2 class="col-title">Ready for Pickup / Counter</h2>
+            <h2 class="col-title">Ready for Pickup</h2>
           </div>
           <span class="col-count-badge emerald">{{ readyOrders().length }}</span>
         </div>
 
         <div class="column-cards-list">
           @for (ord of readyOrders(); track ord.id) {
-            <article class="kds-token-card ready-card">
+            <article class="kds-token-card">
               <div class="card-top-row">
-                <div class="token-badge-large emerald">{{ ord.token }}</div>
-                @if (ord.status === 'OutForDelivery') {
-                  <span class="called-pill">🛵 Out for Delivery</span>
-                } @else if (ord.status === 'Called') {
-                  <span class="called-pill">📢 Announced</span>
-                } @else {
-                  <span class="ready-pill">✓ Ready</span>
-                }
-              </div>
-
-              <div class="customer-channel-row">
-                <span class="cust-name-sm">{{ ord.customerName }}</span>
-                <span class="channel-tag" [class]="ord.type.toLowerCase().replace(' ', '-')">
-                  {{ ord.type }}
+                <div class="token-id-group">
+                  <strong class="token-id">#{{ ord.token }}</strong>
+                  <span class="channel-tag" [ngClass]="ord.type.toLowerCase().replace(' ', '-')">
+                    {{ ord.fulfilmentType === 'Self Pickup' && ord.type === 'Online' ? 'Online Pickup' : ord.type }}
+                  </span>
+                </div>
+                <span class="elapsed-label">
+                  {{ ord.status === 'OutForDelivery' ? 'Out' : ord.status === 'Called' ? 'Called' : 'Ready' }}
                 </span>
               </div>
 
-              <div class="items-summary-box">
-                <p class="items-text">{{ ord.itemsSummary }}</p>
-                <span class="items-count-tag">{{ ord.itemsCount }} items • ₹{{ ord.amount }}</span>
-              </div>
+              <div class="card-body-row">
+                <div class="card-meta-block">
+                  <span class="items-count-line">{{ ord.itemsCount }} {{ ord.itemsCount === 1 ? 'item' : 'items' }} · Token #{{ ord.token }}</span>
+                  <p class="items-text">{{ ord.itemsSummary }}</p>
+                </div>
 
-              <div class="card-action-split">
-                <button type="button" class="btn-call-token" (click)="callToken(ord.token)">
-                  📢 Call
-                </button>
-                @if (ord.fulfilmentType === 'Home Delivery' && ord.status !== 'OutForDelivery') {
-                  <button type="button" class="btn-handover" (click)="dispatchForDelivery(ord.id)">
-                    🛵 Out for Delivery
-                  </button>
-                } @else {
-                  <button type="button" class="btn-handover" (click)="completeOrder(ord.id)">
-                    {{ ord.fulfilmentType === 'Home Delivery' ? '✓ Delivered' : 'Handover ✓' }}
-                  </button>
-                }
+                <div class="ready-actions-wrap">
+                  @if (ord.fulfilmentType === 'Home Delivery' && ord.status !== 'OutForDelivery') {
+                    <button type="button" class="btn-stage-purple" (click)="dispatchForDelivery(ord.id)">
+                      <span>Dispatch</span>
+                    </button>
+                  } @else {
+                    <button type="button" class="btn-stage-green" (click)="completeOrder(ord.id)">
+                      <span>{{ ord.fulfilmentType === 'Home Delivery' ? 'Delivered' : 'Handover' }}</span>
+                      <svg viewBox="0 0 24 24" class="action-svg" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                    </button>
+                  }
+                </div>
               </div>
             </article>
           } @empty {
             <div class="col-empty-card">
-              <span>No orders currently awaiting customer pickup.</span>
+              <span>No orders awaiting pickup.</span>
             </div>
           }
         </div>
@@ -260,53 +324,63 @@
   }
 
   <!-- ============================================== -->
-  <!-- VIEW 2: LIST / TABLE VIEW                      -->
+  <!-- VIEW 2: RESPONSIVE LIST / TABLE VIEW           -->
   <!-- ============================================== -->
   @if (viewLayout() === 'list') {
     <div class="queue-list-table-wrap">
       <div class="queue-table-header">
         <span class="th token">Token</span>
-        <span class="th customer">Customer & Channel</span>
-        <span class="th items">Order Items</span>
-        <span class="th status">Status / Timer</span>
-        <span class="th actions">Actions</span>
+        <span class="th customer">Customer &amp; Channel</span>
+        <span class="th items">Items</span>
+        <span class="th status">Status</span>
+        <span class="th actions">Action</span>
       </div>
 
       <div class="queue-table-rows">
         @for (ord of filteredQueue(); track ord.id) {
           <div class="queue-table-row">
             <div class="td token">
-              <span class="token-pill">{{ ord.token }}</span>
+              <span class="token-pill">#{{ ord.token }}</span>
             </div>
 
             <div class="td customer">
               <strong class="cust-title">{{ ord.customerName }}</strong>
-              <span class="channel-sub">{{ ord.type }} • Placed at {{ ord.placedTime }}</span>
+              <span class="channel-sub">{{ ord.type }} · {{ formatElapsed(ord) }}</span>
             </div>
 
             <div class="td items">
               <p class="items-summary-truncate">{{ ord.itemsSummary }}</p>
-              <span class="items-badge-sm">{{ ord.itemsCount }} items • ₹{{ ord.amount }}</span>
+              <span class="items-badge-sm">{{ ord.itemsCount }} {{ ord.itemsCount === 1 ? 'item' : 'items' }} · ₹{{ ord.amount | number:'1.0-0' }}</span>
             </div>
 
             <div class="td status">
-              @if (ord.status === 'Preparing') {
-                <span class="status-badge prep">⏳ Prep: {{ ord.timeRemainingMins }}m</span>
+              @if (ord.status === 'Queued') {
+                <span class="status-badge queued">In Queue</span>
+              } @else if (ord.status === 'Preparing') {
+                <span class="status-badge prep">Preparing</span>
               } @else if (ord.status === 'Called') {
-                <span class="status-badge called">📢 Called</span>
+                <span class="status-badge called">Called</span>
+              } @else if (ord.status === 'OutForDelivery') {
+                <span class="status-badge ofd">Out for Delivery</span>
               } @else {
-                <span class="status-badge ready">✓ Ready</span>
+                <span class="status-badge ready">Ready</span>
               }
             </div>
 
             <div class="td actions">
-              @if (ord.status === 'Preparing') {
-                <button type="button" class="btn-sm btn-mark-ready" (click)="markReady(ord.id)">Ready</button>
+              @if (ord.status === 'Queued') {
+                <button type="button" class="btn-sm btn-purple" (click)="startPreparing(ord.id)">Start Prep</button>
+              } @else if (ord.status === 'Preparing') {
+                <button type="button" class="btn-sm btn-purple" (click)="markReady(ord.id)">Mark Ready</button>
               } @else {
-                <button type="button" class="btn-sm btn-call-token" (click)="callToken(ord.token)">Call</button>
-                <button type="button" class="btn-sm btn-handover" (click)="completeOrder(ord.id)">Handover</button>
+                <button type="button" class="btn-sm btn-call" (click)="callToken(ord.token)">Call</button>
+                <button type="button" class="btn-sm btn-green" (click)="completeOrder(ord.id)">Handover</button>
               }
             </div>
+          </div>
+        } @empty {
+          <div class="col-empty-card list-empty">
+            <span>No active tokens matching this channel filter.</span>
           </div>
         }
       </div>

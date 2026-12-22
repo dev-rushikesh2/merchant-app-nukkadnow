@@ -9,81 +9,81 @@
     </aside>
   }
 
-  <!-- Header -->
+  <!-- Single-Row Header -->
   <header class="page-header">
     <div class="header-titles">
-      <h1 class="page-title">Business Analytics & Reports</h1>
-      <p class="page-subtitle">Track revenue growth, top-selling items, sales channel split, and bank payout reconciliation.</p>
+      <h1 class="page-title">Analytics &amp; Reports</h1>
+      <p class="page-subtitle">Sales, performance &amp; channel insights</p>
     </div>
 
     <div class="header-actions">
       <button type="button" class="btn-export-csv" (click)="exportCsv()">
-        <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2">
+        <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
           <polyline points="7 10 12 15 17 10"/>
           <line x1="12" y1="15" x2="12" y2="3"/>
         </svg>
-        <span>Download CSV Report</span>
+        <span>CSV</span>
       </button>
     </div>
   </header>
 
-  <!-- Time Range Selector -->
-  <div class="range-selector-row">
-    <button 
-      type="button" 
-      class="range-btn" 
+  <!-- Equal-Width Unclipped Timeframe Pills -->
+  <div class="range-selector-row" role="tablist" aria-label="Analytics timeframe">
+    <button
+      type="button"
+      class="range-btn"
       [class.active]="selectedRange() === 'TODAY'"
       (click)="selectRange('TODAY')">
-      Today (Live)
+      Today
     </button>
-    <button 
-      type="button" 
-      class="range-btn" 
+    <button
+      type="button"
+      class="range-btn"
       [class.active]="selectedRange() === 'YESTERDAY'"
       (click)="selectRange('YESTERDAY')">
       Yesterday
     </button>
-    <button 
-      type="button" 
-      class="range-btn" 
+    <button
+      type="button"
+      class="range-btn"
       [class.active]="selectedRange() === 'WEEK'"
       (click)="selectRange('WEEK')">
-      Last 7 Days
+      7 Days
     </button>
-    <button 
-      type="button" 
-      class="range-btn" 
+    <button
+      type="button"
+      class="range-btn"
       [class.active]="selectedRange() === 'MONTH'"
       (click)="selectRange('MONTH')">
-      This Month
+      Month
     </button>
   </div>
 
-  <!-- 4 Core Financial & Operational KPIs -->
+  <!-- 4 Compact KPI Summary Cards -->
   <section class="kpi-grid" aria-label="Key financial metrics">
-    <div class="kpi-card purple-gradient">
-      <span class="kpi-label">Gross Order Value (GMV)</span>
+    <div class="kpi-card">
+      <span class="kpi-label">Gross Sales (GMV)</span>
       <strong class="kpi-val">₹{{ gmv() | number }}</strong>
-      <span class="kpi-sub">Total customer billing before fees</span>
-    </div>
-
-    <div class="kpi-card emerald-gradient">
-      <span class="kpi-label">Net Bank Payout</span>
-      <strong class="kpi-val emerald">₹{{ netPayout() | number }}</strong>
-      <span class="kpi-sub">Transferred to merchant bank account</span>
+      <span class="kpi-sub">Total customer billing</span>
     </div>
 
     <div class="kpi-card">
-      <span class="kpi-label">Completed Orders</span>
+      <span class="kpi-label">Net Payout</span>
+      <strong class="kpi-val emerald">₹{{ netPayout() | number }}</strong>
+      <span class="kpi-sub">Bank settlement</span>
+    </div>
+
+    <div class="kpi-card">
+      <span class="kpi-label">Completed</span>
       <strong class="kpi-val">{{ totalOrders() }} Orders</strong>
       <span class="kpi-sub">{{ fulfillmentRateText() }}</span>
     </div>
 
     <div class="kpi-card">
-      <span class="kpi-label">Avg Prep &amp; Handover Time</span>
-      <strong class="kpi-val">{{ avgPrepTime() !== null ? (avgPrepTime() + ' mins') : '—' }}</strong>
-      <span class="kpi-sub">{{ avgPrepTime() !== null ? 'From order accept to ready' : 'No prep timing recorded yet' }}</span>
+      <span class="kpi-label">Avg Prep Time</span>
+      <strong class="kpi-val" [class.muted]="avgPrepTime() === null">{{ avgPrepTime() !== null ? (avgPrepTime() + 'm') : '—' }}</strong>
+      <span class="kpi-sub">{{ avgPrepTime() !== null ? 'Accept to ready' : 'No prep timing yet' }}</span>
     </div>
   </section>
 
@@ -99,7 +99,7 @@
         @if (growthLabel(); as gLabel) {
           <span class="growth-tag">{{ gLabel }}</span>
         } @else {
-          <span class="growth-tag" style="background:#F1F5F9; color:#64748B;">Live 7-day data</span>
+          <span class="live-data-pill">Live 7-day</span>
         }
       </div>
 

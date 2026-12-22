@@ -18,9 +18,10 @@ export interface QueueOrder {
   itemsSummary: string;
   itemsCount: number;
   amount: number;
-  status: 'Preparing' | 'Ready' | 'Called' | 'OutForDelivery';
+  status: 'Queued' | 'Preparing' | 'Ready' | 'Called' | 'OutForDelivery';
   timeRemainingMins: number;
   placedTime: string;
+  createdAt?: string;
 }
 
 @Component({
@@ -55,9 +56,9 @@ export class QueueBoardPageComponent implements OnInit, OnDestroy {
   readonly isLoading = signal<boolean>(false);
 
   // Metrics
-  readonly inQueueCount = computed(() => this.queueList().length);
+  readonly inQueueCount = computed(() => this.queueList().filter(q => q.status === 'Queued').length);
   readonly preparingCount = computed(() => this.queueList().filter(q => q.status === 'Preparing').length);
-  readonly readyCount = computed(() => this.queueList().filter(q => q.status === 'Ready' || q.status === 'Called').length);
+  readonly readyCount = computed(() => this.queueList().filter(q => q.status === 'Ready' || q.status === 'Called' || q.status === 'OutForDelivery').length);
   readonly completedToday = signal<number>(0);
 
   ngOnInit(): void {
@@ -107,7 +108,9 @@ export class QueueBoardPageComponent implements OnInit, OnDestroy {
               ? 'OutForDelivery'
               : rawSt.includes('READY')
                 ? 'Ready'
-                : 'Preparing';
+                : (rawSt === 'PENDING' || rawSt === 'PLACED' || rawSt === 'CONFIRMED' || rawSt === 'NEW')
+                  ? 'Queued'
+                  : 'Preparing';
 
           return {
             id: o.id || o.orderNumber,
@@ -120,7 +123,8 @@ export class QueueBoardPageComponent implements OnInit, OnDestroy {
             amount: resolvedAmount,
             status: queueStatus,
             timeRemainingMins: queueStatus === 'Preparing' ? 8 : 0,
-            placedTime: formatOrderDateTimeFull(o, '—')
+            placedTime: formatOrderDateTimeFull(o, '—'),
+            createdAt: o.createdAt,
           };
         });
 
@@ -142,6 +146,10 @@ export class QueueBoardPageComponent implements OnInit, OnDestroy {
     return this.queueList().filter(q => q.type === f);
   });
 
+  readonly queuedOrders = computed(() =>
+    this.filteredQueue().filter(q => q.status === 'Queued')
+  );
+
   readonly preparingOrders = computed(() =>
     this.filteredQueue().filter(q => q.status === 'Preparing')
   );
@@ -149,6 +157,31 @@ export class QueueBoardPageComponent implements OnInit, OnDestroy {
   readonly readyOrders = computed(() =>
     this.filteredQueue().filter(q => q.status === 'Ready' || q.status === 'Called' || q.status === 'OutForDelivery')
   );
+
+  formatElapsed(ord: QueueOrder): string {
+    if (!ord.createdAt) return ord.status === 'Preparing' ? `${ord.timeRemainingMins}m left` : 'Ready';
+    const createdMs = new Date(ord.createdAt).getTime();
+    if (!Number.isFinite(createdMs)) return ord.status === 'Preparing' ? `${ord.timeRemainingMins}m left` : 'Ready';
+    const mins = Math.max(0, Math.floor((Date.now() - createdMs) / 60_000));
+    if (mins < 1) return 'Just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    return `${hrs}h ago`;
+  }
+
+  startPreparing(id: string) {
+    this.orderApi.updateOrderStatus(id, 'Preparing').subscribe({
+      next: () => {
+        this.queueList.update(list =>
+          list.map(q => q.id === id ? { ...q, status: 'Preparing', timeRemainingMins: 8 } : q)
+        );
+        this.showToast('Order moved to Now Preparing');
+      },
+      error: (err) => {
+        this.showToast(err?.error?.message || 'Failed to update order status');
+      }
+    });
+  }
 
   callNextToken() {
     const nextReady = this.queueList().find(q => q.status === 'Ready');
@@ -160,7 +193,7 @@ export class QueueBoardPageComponent implements OnInit, OnDestroy {
         this.markReady(nextPrep.id);
         this.callToken(nextPrep.token);
       } else {
-        this.showToast('No orders waiting to be called!');
+        this.showToast('No orders waiting to be called');
       }
     }
   }
@@ -170,7 +203,7 @@ export class QueueBoardPageComponent implements OnInit, OnDestroy {
       list.map(q => q.token === token ? { ...q, status: 'Called' } : q)
     );
     this.audio.playNotificationSound(true);
-    this.showToast(`📢 Calling Token ${token}! Please collect your order at counter.`);
+    this.showToast(`Calling Token #${token} — Please collect at counter`);
   }
 
   markReady(id: string) {

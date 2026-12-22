@@ -1,150 +1,149 @@
 <div class="qr-page">
-  <!-- Header -->
+  <!-- Single-Row Header -->
   <header class="page-header">
     <div class="header-content">
-      <div class="badge-row">
-        <span class="badge badge-accent">Storefront Marketing</span>
-        <span class="badge badge-success">Zero Queue Friction</span>
-      </div>
-      <h1>Storefront Standee & QR Ordering</h1>
-      <p class="subtitle">
-        Generate print-ready table tents and counter standees. Walk-in customers scan, browse menu, and pay directly.
-      </p>
+      <h1>QR Ordering</h1>
+      <p class="subtitle">Standees &amp; table tent cards</p>
     </div>
     <div class="header-actions">
-      <button type="button" class="btn-secondary" (click)="openBatchModal()">
-        + Generate Table Batch
+      <button type="button" class="btn-batch-outline" (click)="openBatchModal()">
+        + Batch
       </button>
-      <nukkad-button variant="primary" (buttonClick)="openCreateModal()">
-        + Custom Standee QR
-      </nukkad-button>
+      <button type="button" class="btn-standee-primary" (click)="openCreateModal()">
+        + Standee
+      </button>
     </div>
   </header>
 
-  <!-- Metric Banner -->
-  <div class="metric-banner">
+  <!-- Compact 3-Column KPI Strip -->
+  <section class="metric-banner" aria-label="QR ordering metrics">
     <div class="metric-card">
-      <span class="card-label">Active Standees</span>
-      <span class="card-val">{{ store.standees().length }}</span>
-      <span class="card-sub">Deployed across tables & counter</span>
+      <strong class="card-val">{{ store.standees().length }} Active</strong>
+      <span class="card-label">Standees</span>
     </div>
     <div class="metric-card">
-      <span class="card-label">Total Scans (All-time)</span>
-      <span class="card-val text-blue">{{ store.totalScans() }} scans</span>
-      <span class="card-sub">Customer camera engagements</span>
+      <strong class="card-val text-blue">{{ store.totalScans() }} Scans</strong>
+      <span class="card-label">All-Time</span>
     </div>
     <div class="metric-card">
-      <span class="card-label">Direct QR Orders</span>
-      <span class="card-val text-green">{{ store.totalQrOrders() }} orders</span>
-      <span class="card-sub">Placed without waiting in queue</span>
+      <strong class="card-val text-green">{{ store.totalQrOrders() }} Orders</strong>
+      <span class="card-label">Direct QR</span>
     </div>
-    <div class="metric-card">
-      <span class="card-label">Storefront Order Link</span>
-      <span class="card-val text-orange" style="font-size:13px;word-break:break-all;">{{ store.storefrontOrderUrl() }}</span>
-      <span class="card-sub">Direct marketplace PWA entry</span>
-    </div>
-  </div>
+  </section>
 
-  <!-- Standees List -->
-  <div class="section-container">
-    <h2 class="section-title">Counter & Storefront QRs</h2>
-    <div class="standees-grid">
-      @for (st of store.counterStandees(); track st.id) {
-        <div class="standee-card">
-          <div class="qr-preview-box" [innerHTML]="sanitizeSvg(st.qrSvgDataUri)"></div>
-          <div class="card-details">
-            <div class="details-top">
-              <span class="standee-title">{{ st.label }}</span>
-              <span class="badge-tag">{{ st.sourceTag }}</span>
+  <!-- Slim Single-Row Storefront Order Link Card -->
+  <section class="storefront-link-card" aria-label="Storefront order link">
+    <div class="sl-left">
+      <span class="sl-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+        </svg>
+      </span>
+      <div class="sl-copy">
+        <span class="sl-title">Storefront Link:</span>
+        <span class="sl-url">{{ store.storefrontOrderUrl() }}</span>
+      </div>
+    </div>
+    <div class="sl-actions">
+      <button type="button" class="btn-sl" (click)="copyStorefrontLink()">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+        </svg>
+        <span>{{ copiedStorefront ? 'Copied' : 'Copy' }}</span>
+      </button>
+      <button type="button" class="btn-sl" (click)="shareStorefrontLink()">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="18" cy="5" r="3"/>
+          <circle cx="6" cy="12" r="3"/>
+          <circle cx="18" cy="19" r="3"/>
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+        </svg>
+        <span>Share</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Counter & Storefront QRs (only if present) -->
+  @if (store.counterStandees().length > 0) {
+    <section class="section-container">
+      <h2 class="section-title">Counter &amp; Storefront QRs ({{ store.counterStandees().length }})</h2>
+      <div class="qr-cards-grid">
+        @for (st of store.counterStandees(); track st.id) {
+          <article class="qr-tile-card">
+            <div class="qt-top">
+              <strong class="qt-title">{{ st.label }}</strong>
+              <span class="qt-sub">{{ st.sourceTag }}</span>
             </div>
-            <span class="target-url">{{ st.targetUrl }}</span>
-
-            <div class="stats-row">
-              <span class="stat-pill"><strong>{{ st.scanCount }}</strong> Scans</span>
-              <span class="stat-pill"><strong>{{ st.orderCount }}</strong> Orders</span>
-              <span class="stat-time">{{ st.lastScannedAt ? 'Last: ' + st.lastScannedAt : 'Ready to scan' }}</span>
-            </div>
-
-            <div class="card-actions" style="display:flex;flex-wrap:wrap;gap:8px;">
-              <button 
-                type="button" 
-                class="btn-sm btn-print" 
-                (click)="downloadPosterPng(st)">
-                ⬇️ Poster PNG
+            <div class="qr-preview-box" [innerHTML]="sanitizeSvg(st.qrSvgDataUri)"></div>
+            <span class="qt-stats">{{ st.scanCount }} Scans · {{ st.orderCount }} Orders</span>
+            <div class="qt-footer">
+              <button type="button" class="btn-qr-print" (click)="openPrintPreview(st)">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 6 2 18 2 18 9"/>
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                  <rect x="6" y="14" width="12" height="8"/>
+                </svg>
+                <span>Print</span>
               </button>
-              <button 
-                type="button" 
-                class="btn-sm btn-outline" 
-                (click)="downloadSvg(st)">
-                ⬇️ SVG
+              <button type="button" class="btn-qr-icon" (click)="copyOrderLink(st)" title="Copy link" aria-label="Copy link">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
               </button>
-              <button 
-                type="button" 
-                class="btn-sm btn-outline" 
-                (click)="copyOrderLink(st)">
-                📋 Copy Link
-              </button>
-              <button 
-                type="button" 
-                class="btn-sm btn-print" 
-                (click)="openPrintPreview(st)">
-                🖨️ Print A5
-              </button>
-              <button 
-                type="button" 
-                class="btn-sm btn-outline" 
-                (click)="store.toggleActive(st.id)">
-                {{ st.isActive ? 'Active' : 'Paused' }}
+              <button type="button" class="btn-qr-icon" (click)="downloadPosterPng(st)" title="Download Poster PNG" aria-label="Download Poster PNG">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
               </button>
             </div>
-          </div>
-        </div>
-      }
-    </div>
-  </div>
+          </article>
+        }
+      </div>
+    </section>
+  }
 
-  <!-- Tables Section -->
-  <div class="section-container">
+  <!-- Dine-in Table Tent Cards Grid -->
+  <section class="section-container">
     <div class="tables-header">
       <h2 class="section-title">Dine-in Table Tent Cards ({{ store.tableStandees().length }})</h2>
-      <button type="button" class="btn-sm btn-outline" (click)="openBatchModal()">+ Add More Tables</button>
+      <button type="button" class="btn-add-tables-link" (click)="openBatchModal()">+ Add Tables</button>
     </div>
 
-    <div class="standees-grid">
+    <div class="qr-cards-grid">
       @for (st of store.tableStandees(); track st.id) {
-        <div class="standee-card table-variant">
-          <div class="qr-preview-box" [innerHTML]="sanitizeSvg(st.qrSvgDataUri)"></div>
-          <div class="card-details">
-            <div class="details-top">
-              <span class="table-badge">TABLE {{ st.tableNumber }}</span>
-              <span class="standee-title">{{ st.label }}</span>
-            </div>
-            <span class="target-url">{{ st.targetUrl }}</span>
-
-            <div class="stats-row">
-              <span class="stat-pill"><strong>{{ st.scanCount }}</strong> Scans</span>
-              <span class="stat-pill"><strong>{{ st.orderCount }}</strong> Orders</span>
-            </div>
-
-            <div class="card-actions">
-              <button 
-                type="button" 
-                class="btn-sm btn-print" 
-                (click)="openPrintPreview(st)">
-                🖨️ Print Tent Card
-              </button>
-              <button 
-                type="button" 
-                class="btn-sm btn-danger-outline" 
-                (click)="store.deleteStandee(st.id)">
-                Delete
-              </button>
-            </div>
+        <article class="qr-tile-card">
+          <div class="qt-top">
+            <strong class="qt-title">{{ st.label || ('Table ' + st.tableNumber) }}</strong>
+            <span class="qt-sub">Table Tent QR</span>
           </div>
-        </div>
+          <div class="qr-preview-box" [innerHTML]="sanitizeSvg(st.qrSvgDataUri)"></div>
+          <span class="qt-stats">{{ st.scanCount }} Scans · {{ st.orderCount }} Orders</span>
+          <div class="qt-footer">
+            <button type="button" class="btn-qr-print" (click)="openPrintPreview(st)">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 6 2 18 2 18 9"/>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <rect x="6" y="14" width="12" height="8"/>
+              </svg>
+              <span>Print</span>
+            </button>
+            <button type="button" class="btn-qr-del" (click)="store.deleteStandee(st.id)" title="Delete" aria-label="Delete">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6"/>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+              </svg>
+            </button>
+          </div>
+        </article>
       }
     </div>
-  </div>
+  </section>
 </div>
 
 <!-- Print Preview Modal -->

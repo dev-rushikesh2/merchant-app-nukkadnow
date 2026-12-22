@@ -48,8 +48,35 @@ export class AuditLogsListPageComponent implements OnInit, OnDestroy {
   readonly fromDate = signal<string>('');
   readonly toDate = signal<string>('');
   readonly searchQuery = signal<string>('');
+  readonly filtersOpen = signal<boolean>(false);
 
   readonly modules = ['ALL', 'ORDERS', 'CATALOG', 'INVENTORY', 'STAFF', 'DELIVERY', 'CAPACITY', 'PROFILE'];
+
+  selectModule(mod: string): void {
+    this.selectedModule.set(mod);
+    this.loadLogs();
+  }
+
+  formatCompactDateTime(iso: string): string {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    const datePart = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+    const timePart = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    return `${datePart} · ${timePart}`;
+  }
+
+  summarizeDiff(row: ShopAuditLogRow): string {
+    const afterEntries = this.formatStateEntries(row.afterState);
+    if (afterEntries.length > 0) {
+      return afterEntries.slice(0, 3).map((e) => `${e.key}: ${e.value}`).join(' • ');
+    }
+    const beforeEntries = this.formatStateEntries(row.beforeState);
+    if (beforeEntries.length > 0) {
+      return beforeEntries.slice(0, 3).map((e) => `${e.key}: ${e.value}`).join(' • ');
+    }
+    return row.notes || '';
+  }
 
   readonly filteredLogs = computed(() => {
     const q = this.searchQuery().trim().toLowerCase();

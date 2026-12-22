@@ -27,6 +27,39 @@ export class QrOrderingListPageComponent {
 
   newLabel = '';
   newType: QrStandeeType = 'COUNTER';
+  copiedStorefront = false;
+
+  async copyStorefrontLink(): Promise<void> {
+    const url = this.store.storefrontOrderUrl();
+    if (!url) return;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(url);
+        this.copiedStorefront = true;
+        setTimeout(() => (this.copiedStorefront = false), 2000);
+      }
+    } catch {
+      // Clipboard API may require secure focus
+    }
+  }
+
+  async shareStorefrontLink(): Promise<void> {
+    const url = this.store.storefrontOrderUrl();
+    if (!url) return;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({
+          title: this.store.merchantName() || 'NukkadNow Store',
+          text: `Order directly from ${this.store.merchantName() || 'our store'} on NukkadNow`,
+          url,
+        });
+        return;
+      }
+    } catch {
+      // User cancelled share or unsupported
+    }
+    await this.copyStorefrontLink();
+  }
 
   sanitizeSvg(svg: string): SafeHtml {
     return this.sanitizer.bypassSecurityTrustHtml(svg);

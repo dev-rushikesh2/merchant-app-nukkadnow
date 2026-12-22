@@ -187,6 +187,7 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
   readonly khataPickerOpen = signal<boolean>(false);
   readonly pendingKhataSelection = signal<KhataCheckoutSelection | null>(null);
   readonly lastKhataConfirmation = signal<{ summary: string; customerName: string; customerPhone: string; totalDuePaise: number } | null>(null);
+  readonly showDiscountBar = signal<boolean>(false);
   readonly isSubmitting = signal<boolean>(false);
   readonly posToast = signal<string | null>(null);
 
@@ -634,6 +635,37 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
   }
 
   // --- Cart Operations ---
+  cartQtyForProduct(product: PosProduct): number {
+    return this.cart()
+      .filter((l) => l.productId === product.id)
+      .reduce((sum, l) => sum + (Number(l.quantity) || 0), 0);
+  }
+
+  decrementProductFromGrid(product: PosProduct, ev: Event): void {
+    ev.stopPropagation();
+    const lines = this.cart().filter((l) => l.productId === product.id);
+    if (lines.length === 0) return;
+    if (lines.length > 1) {
+      this.setActiveMobileView('ticket');
+      return;
+    }
+    this.updateQty(lines[0].key, -1);
+  }
+
+  incrementProductFromGrid(product: PosProduct, ev: Event): void {
+    ev.stopPropagation();
+    this.onProductTap(product);
+  }
+
+  quickConfirmBill(): void {
+    if (this.cart().length === 0 || this.isSubmitting()) return;
+    if (this.paymentMode() === 'Udhaar' && !this.pendingKhataSelection() && this.isGuest()) {
+      this.khataPickerOpen.set(true);
+      return;
+    }
+    this.completeWalkinOrder();
+  }
+
   onProductTap(product: PosProduct): void {
     if (!product.inStock) {
       this.audio.playErrorBuzz(this.settings().soundEnabled);

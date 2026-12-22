@@ -91,6 +91,9 @@ export class StaffAccessListPageComponent implements OnInit, OnDestroy {
   // Toast
   readonly toast = signal<string | null>(null);
 
+  // Collapsible permissions guide (collapsed by default on mobile < 1024px)
+  readonly guideExpanded = signal<boolean>(typeof window !== 'undefined' ? window.innerWidth >= 1024 : false);
+
   ngOnInit(): void {
     this.syncStaffWithActiveMerchant();
     this.sub.add(

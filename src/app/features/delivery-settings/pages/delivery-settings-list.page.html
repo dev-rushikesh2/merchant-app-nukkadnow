@@ -9,66 +9,73 @@
     </aside>
   }
 
-  <!-- Header -->
+  <!-- Single-Row Header -->
   <header class="page-header">
     <div class="header-titles">
-      <h1 class="page-title">Delivery & Fleet Management</h1>
-      <p class="page-subtitle">Configure in-house store delivery zones, minimum order criteria, and fleet dispatch.</p>
-    </div>
-
-    <div class="header-actions">
-      <button 
-        type="button" 
-        class="btn-delivery-toggle" 
+      <h1 class="page-title">Delivery &amp; Fleet</h1>
+      <p class="page-subtitle">Manage delivery zones &amp; staff</p>
+      <button
+        type="button"
+        class="btn-delivery-toggle"
         [class.active]="isDeliveryEnabled()"
         (click)="toggleDelivery()">
         <span class="dot-live"></span>
-        <span>{{ isDeliveryEnabled() ? 'Delivery Live (Active)' : 'Delivery Paused' }}</span>
+        <span>{{ isDeliveryEnabled() ? 'Delivery Live' : 'Delivery Paused' }}</span>
       </button>
+    </div>
 
+    <div class="header-actions">
       <button type="button" class="btn-save-settings" (click)="saveSettings()">
-        Save Changes
+        <svg viewBox="0 0 24 24" class="btn-svg-sm" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+          <polyline points="17 21 17 13 7 13 7 21"/>
+          <polyline points="7 3 7 8 15 8"/>
+        </svg>
+        <span>Save</span>
       </button>
     </div>
   </header>
 
-  <!-- 4 Overview Metric Cards -->
+  <!-- 4 Compact KPI Summary Cards -->
   <section class="metrics-row" aria-label="Delivery rules summary">
-    <div class="metric-card purple-tint">
+    <div class="metric-card">
       <span class="metric-label">Service Radius</span>
-      <strong class="metric-val purple">{{ deliveryRadiusKm() }} km</strong>
-      <span class="metric-sub">From your store location</span>
+      <strong class="metric-val">{{ deliveryRadiusKm() }} km</strong>
+      <span class="metric-sub">From your store</span>
     </div>
 
-    <div class="metric-card emerald-tint">
+    <div class="metric-card">
       <span class="metric-label">Min. Order Value</span>
       <strong class="metric-val emerald">₹{{ minOrderAmount() }}</strong>
-      <span class="metric-sub">For delivery eligibility</span>
+      <span class="metric-sub">For eligibility</span>
     </div>
 
-    <div class="metric-card orange-tint">
+    <div class="metric-card">
       <span class="metric-label">Base Delivery Fee</span>
-      <strong class="metric-val orange">₹{{ baseDeliveryFee() }}</strong>
+      <strong class="metric-val amber">₹{{ baseDeliveryFee() }}</strong>
       <span class="metric-sub">Free above ₹{{ freeDeliveryAbove() }}</span>
     </div>
 
-    <div class="metric-card royal-tint">
+    <div class="metric-card">
       <span class="metric-label">Avg Delivery Time</span>
-      <strong class="metric-val royal">{{ estDeliveryMinutes() }} mins</strong>
+      <strong class="metric-val purple">{{ estDeliveryMinutes() }} mins</strong>
       <span class="metric-sub">Promise to customer</span>
     </div>
   </section>
 
-  <!-- Honest Direct Delivery Banner -->
+  <!-- Compact Self-Delivery Notice Banner -->
   <aside class="direct-delivery-banner" role="region" aria-label="Store delivery disclosure">
-    <div class="banner-lead-icon">🛵</div>
-    <div class="banner-body">
-      <strong class="banner-title">Store-Operated Direct Self-Delivery</strong>
-      <p class="banner-text">
-        All deliveries are dispatched directly by your own in-store riders or personal staff. 
-        NukkadNow does not operate third-party gig delivery fleets. Customers are informed that your store delivers directly with care.
-      </p>
-    </div>
+    <span class="banner-lead-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="1" y="3" width="15" height="13"/>
+        <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
+        <circle cx="5.5" cy="18.5" r="2.5"/>
+        <circle cx="18.5" cy="18.5" r="2.5"/>
+      </svg>
+    </span>
+    <p class="banner-text">
+      <strong>Self-Delivery:</strong> Orders are delivered directly by your in-store riders.
+    </p>
   </aside>
 
   <!-- 2-Column Responsive Setup Grid -->
@@ -79,19 +86,9 @@
       <section class="config-card">
         <div class="card-header-row">
           <div>
-            <h2 class="card-title">Delivery Radius & Geofence</h2>
-            <p class="card-subtitle">Set your maximum delivery radius around your store coordinates.</p>
+            <h2 class="card-title">Delivery Radius &amp; Geofence</h2>
+            <p class="card-subtitle">Set maximum delivery distance</p>
           </div>
-          <button 
-            type="button" 
-            class="btn-fullscreen-trigger" 
-            (click)="toggleFullscreenMap()" 
-            title="Open Fullscreen Interactive Map">
-            <svg viewBox="0 0 24 24" class="btn-fs-svg" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
-            </svg>
-            <span>⛶ Fullscreen</span>
-          </button>
         </div>
 
         <!-- Radius Slider & Quick Presets -->
@@ -143,19 +140,26 @@
             </div>
 
             <div class="map-header-actions">
-              <button 
-                type="button" 
-                class="btn-map-control" 
-                (click)="recenterMap()" 
+              <button
+                type="button"
+                class="btn-map-control"
+                (click)="recenterMap()"
                 title="Center on Store Pin">
-                🎯 Re-center
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <span>Re-center</span>
               </button>
-              <button 
-                type="button" 
-                class="btn-map-control btn-fs-pill" 
-                (click)="toggleFullscreenMap()" 
+              <button
+                type="button"
+                class="btn-map-control btn-fs-pill"
+                (click)="toggleFullscreenMap()"
                 title="Toggle Fullscreen Map">
-                {{ isMapFullscreen() ? '✕ Exit Fullscreen' : '⛶ Fullscreen' }}
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+                </svg>
+                <span>{{ isMapFullscreen() ? 'Exit' : 'Fullscreen' }}</span>
               </button>
             </div>
           </div>

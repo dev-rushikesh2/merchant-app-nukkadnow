@@ -9,85 +9,114 @@
     </aside>
   }
 
-  <!-- Header -->
+  <!-- Single-Row Header -->
   <header class="page-header">
     <div class="header-titles">
-      <h1 class="page-title">Staff Directory &amp; Custom Access</h1>
-      <p class="page-subtitle">Create custom staff roles, choose exact sidebar tabs &amp; actions each person can access, and track every shop change in Activity Logs.</p>
+      <h1 class="page-title">Staff &amp; Access</h1>
+      <p class="page-subtitle">Manage roles &amp; permissions</p>
     </div>
 
     <div class="header-actions">
-      <!-- Active Staff Switcher Pill -->
-      <button type="button" class="btn-active-switcher" (click)="openPinModal()">
-        <span class="active-dot"></span>
-        <div class="active-staff-text">
-          <span class="active-label">Active User:</span>
-          <strong class="active-name">{{ activeStaff().name }} ({{ activeStaff().role }})</strong>
-        </div>
-        <span class="switch-chip">Switch (PIN) ⚡</span>
-      </button>
-
-      <a routerLink="/audit-logs" class="btn-secondary-logs">
-        Activity Logs
+      <a routerLink="/audit-logs" class="btn-secondary-logs" title="Activity Logs">
+        <svg viewBox="0 0 24 24" class="btn-svg-sm" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+          <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
+        </svg>
+        <span>Logs</span>
       </a>
-
       <button type="button" class="btn-primary-add" (click)="openInviteModal()">
-        + Add Staff Member
+        + Add Staff
       </button>
     </div>
   </header>
 
-  <!-- 3 Overview Metrics -->
+  <!-- Slim Single-Row Active User Bar -->
+  <button type="button" class="active-user-banner" (click)="openPinModal()">
+    <div class="aub-left">
+      <span class="active-dot"></span>
+      <span class="aub-text">Active: <strong>{{ activeStaff().name }} ({{ activeStaff().role }})</strong></span>
+    </div>
+    <span class="switch-chip">
+      <span>Switch PIN</span>
+      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#D97706" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+      </svg>
+    </span>
+  </button>
+
+  <!-- Compact 3-Column KPI Strip -->
   <section class="metrics-row" aria-label="Staff metrics">
-    <div class="metric-card purple-tint">
-      <span class="metric-label">Active Staff Members</span>
+    <div class="metric-card">
       <strong class="metric-val">{{ staffList().length }} Team</strong>
-      <span class="metric-sub">Authorized for this outlet</span>
+      <span class="metric-label">Active Staff</span>
     </div>
 
-    <div class="metric-card emerald-tint">
-      <span class="metric-label">Shared POS Security</span>
-      <strong class="metric-val emerald">PIN LOCK ON</strong>
-      <span class="metric-sub">Server-verified shift handover</span>
+    <div class="metric-card">
+      <strong class="metric-val emerald">PIN ON</strong>
+      <span class="metric-label">POS Security</span>
     </div>
 
-    <div class="metric-card royal-tint">
+    <div class="metric-card">
+      <strong class="metric-val purple">Custom</strong>
       <span class="metric-label">Access Model</span>
-      <strong class="metric-val purple">100% Owner-Defined</strong>
-      <span class="metric-sub">Custom roles &amp; granular sidebar control</span>
     </div>
   </section>
 
-  <!-- Owner-Defined Access Guide -->
+  <!-- Collapsible Permissions Guide (collapsed by default on mobile) -->
   <section class="roles-guide-card">
-    <h2 class="guide-title">How Owner-Controlled Permissions Work</h2>
-    <div class="roles-grid">
-      <div class="role-badge-box owner">
-        <span class="role-chip owner">OWNER</span>
-        <p>Full control over custom staff roles, permissions, Activity Logs, billing, delivery settings, and shop profile (always Owner-locked).</p>
+    <button
+      type="button"
+      class="guide-accordion-btn"
+      [attr.aria-expanded]="guideExpanded()"
+      (click)="guideExpanded.set(!guideExpanded())">
+      <div class="guide-btn-left">
+        <span class="guide-info-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="16" x2="12" y2="12"/>
+            <line x1="12" y1="8" x2="12.01" y2="8"/>
+          </svg>
+        </span>
+        <div class="guide-btn-copy">
+          <h2 class="guide-title">How Owner-Controlled Permissions Work</h2>
+          <span class="guide-hint">{{ guideExpanded() ? 'Tap to collapse guidelines' : 'Tap to expand guidelines' }}</span>
+        </div>
       </div>
+      <svg viewBox="0 0 24 24" class="guide-chevron" [class.rotated]="guideExpanded()" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="6 9 12 15 18 9"/>
+      </svg>
+    </button>
 
-      <div class="role-badge-box manager">
-        <span class="role-chip custom">CUSTOM ROLES</span>
-        <p>Create any role name you want (e.g. "Floor Helper", "Stock Keeper", "Counter Boy") — no fixed roles forced by the system.</p>
-      </div>
+    @if (guideExpanded()) {
+      <div class="roles-grid">
+        <div class="role-badge-box owner">
+          <span class="role-chip owner">OWNER</span>
+          <p>Full control over custom staff roles, permissions, Activity Logs, billing, delivery settings, and shop profile (always Owner-locked).</p>
+        </div>
 
-      <div class="role-badge-box cashier">
-        <span class="role-chip cashier">DYNAMIC SIDEBAR</span>
-        <p>Each staff member sees ONLY the tabs and actions you check for them when they switch in via their 4-digit PIN.</p>
-      </div>
+        <div class="role-badge-box manager">
+          <span class="role-chip custom">CUSTOM ROLES</span>
+          <p>Create any role name you want (e.g. "Floor Helper", "Stock Keeper", "Counter Boy") — no fixed roles forced by the system.</p>
+        </div>
 
-      <div class="role-badge-box chef">
-        <span class="role-chip chef">AUDIT TRAIL</span>
-        <p>Every order, price, stock, and settings change logs who made it, their role, timestamp, and before/after values.</p>
+        <div class="role-badge-box cashier">
+          <span class="role-chip cashier">DYNAMIC SIDEBAR</span>
+          <p>Each staff member sees ONLY the tabs and actions you check for them when they switch in via their 4-digit PIN.</p>
+        </div>
+
+        <div class="role-badge-box chef">
+          <span class="role-chip chef">AUDIT TRAIL</span>
+          <p>Every order, price, stock, and settings change logs who made it, their role, timestamp, and before/after values.</p>
+        </div>
       </div>
-    </div>
+    }
   </section>
 
   <!-- Staff Roster Table / Card List -->
   <section class="roster-section">
     <div class="roster-header-row">
       <h2 class="section-title">Outlet Team Members ({{ staffList().length }})</h2>
+      <span class="roster-sub">Authorized for this outlet</span>
     </div>
 
     <div class="staff-cards-grid">
@@ -95,82 +124,72 @@
         <article class="staff-card" [class.inactive]="!staff.isActive">
           <div class="staff-card-top">
             <div class="staff-avatar" [class]="getRoleClass(staff.role)">
-              {{ staff.name.charAt(0) }}
+              {{ staff.name.charAt(0).toUpperCase() }}
             </div>
 
             <div class="staff-names">
-              <strong class="staff-name">{{ staff.name }}</strong>
-              <span class="staff-phone">{{ staff.phone }}</span>
-              <span class="staff-outlet">{{ staff.outlet }}</span>
-            </div>
-
-            <span class="staff-role-badge" [class]="getRoleClass(staff.role)">
-              {{ staff.role }}
-            </span>
-          </div>
-
-          <!-- PIN Row -->
-          <div class="staff-pin-row">
-            <div class="pin-display">
-              <span class="pin-label">POS Switch PIN:</span>
-              <strong class="pin-code">
-                {{ revealedPins()[staff.id] ? staff.pin : '••••' }}
-              </strong>
-            </div>
-
-            <button type="button" class="btn-reveal-pin" (click)="togglePinReveal(staff.id)">
-              {{ revealedPins()[staff.id] ? 'Hide' : 'Reveal PIN' }}
-            </button>
-          </div>
-
-          <!-- Granted Permissions Summary -->
-          <div class="staff-perms-summary">
-            <div class="perms-summary-header">
-              <span class="perms-summary-label">Granted Permissions</span>
-              @if (!isOwnerRole(staff.role)) {
-                <button
-                  type="button"
-                  class="btn-edit-perms"
-                  [attr.data-staff-id]="staff.id"
-                  (click)="openEditPermissionsModal(staff)">
-                  Edit Role &amp; Access ({{ staff.permissions.length }})
-                </button>
-              } @else {
-                <span class="owner-locked-tag">All Owner Controls</span>
-              }
+              <div class="name-status-line">
+                <strong class="staff-name">{{ staff.name }}</strong>
+                <span class="inline-status-pill" [class.suspended]="!staff.isActive">
+                  <span class="status-dot"></span>{{ staff.isActive ? 'Active' : 'Suspended' }}
+                </span>
+              </div>
+              <span class="staff-role-badge" [class]="getRoleClass(staff.role)">
+                {{ staff.role }}
+              </span>
+              <span class="staff-meta-line">{{ staff.phone }} · {{ staff.outlet }}</span>
             </div>
 
             @if (!isOwnerRole(staff.role)) {
-              <div class="perms-pills-wrap">
-                @for (perm of staff.permissions.slice(0, 4); track perm) {
-                  <span class="perm-mini-pill">{{ getPermLabel(perm) }}</span>
-                }
-                @if (staff.permissions.length > 4) {
-                  <span class="perm-mini-pill more">+{{ staff.permissions.length - 4 }} more</span>
-                }
-                @if (staff.permissions.length === 0) {
-                  <span class="perm-mini-pill none">No permissions granted</span>
-                }
-              </div>
+              <button type="button" class="btn-edit-icon" (click)="openEditPermissionsModal(staff)" title="Edit Role & Access" aria-label="Edit Role & Access">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20h9"/>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                </svg>
+              </button>
             }
           </div>
 
-          <!-- Card Footer -->
-          <div class="staff-card-footer">
-            <label class="switch-wrap">
-              <input
-                type="checkbox"
-                [checked]="staff.isActive"
-                [disabled]="isOwnerRole(staff.role)"
-                (change)="toggleStaffActive(staff.id)" />
-              <span class="switch-slider"></span>
-              <span class="switch-label">{{ staff.isActive ? 'Active' : 'Suspended' }}</span>
-            </label>
+          <!-- Compact PIN Row -->
+          <div class="staff-pin-row">
+            <div class="pin-display">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+              </svg>
+              <span class="pin-label">POS Switch PIN:</span>
+              <strong class="pin-code">{{ revealedPins()[staff.id] ? staff.pin : '••••' }}</strong>
+            </div>
 
-            @if (!isOwnerRole(staff.role)) {
-              <button type="button" class="btn-remove-staff" (click)="removeStaff(staff.id, staff.name)">
-                Remove
-              </button>
+            <button type="button" class="btn-reveal-pin" (click)="togglePinReveal(staff.id)">
+              {{ revealedPins()[staff.id] ? 'Hide' : 'Reveal' }}
+            </button>
+          </div>
+
+          <!-- Footer: Permissions Summary & Quick Controls -->
+          <div class="staff-card-footer">
+            @if (isOwnerRole(staff.role)) {
+              <div class="owner-perm-line">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+                <span>Permissions: All Owner Controls</span>
+              </div>
+              <span class="full-access-pill">✓ Full Access Granted</span>
+            } @else {
+              <div class="nonowner-footer-left">
+                <label class="switch-wrap">
+                  <input
+                    type="checkbox"
+                    [checked]="staff.isActive"
+                    (change)="toggleStaffActive(staff.id)" />
+                  <span class="switch-slider"></span>
+                </label>
+                <span class="perm-count-txt">{{ staff.permissions.length }} permissions</span>
+              </div>
+              <div class="nonowner-footer-right">
+                <button type="button" class="btn-edit-perms" [attr.data-staff-id]="staff.id" (click)="openEditPermissionsModal(staff)">Edit</button>
+                <button type="button" class="btn-remove-staff" (click)="removeStaff(staff.id, staff.name)">Remove</button>
+              </div>
             }
           </div>
         </article>

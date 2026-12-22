@@ -81,9 +81,9 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
     this.audio.setOrderSoundEnabled(next);
     if (next) {
       this.audio.playOrderReceivedSound(true);
-      this.showToast('Order bell sound ON 🔔');
+      this.showToast('Order bell sound ON');
     } else {
-      this.showToast('Order bell sound muted 🔕');
+      this.showToast('Order bell sound muted');
     }
   }
 
@@ -275,6 +275,46 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
     });
   }
 
+  // Status counts for live filter chips
+  readonly statusCounts = computed(() => {
+    const list = this.orders();
+    const counts = {
+      All: list.length,
+      New: 0,
+      Preparing: 0,
+      Ready: 0,
+      'Out for Delivery': 0,
+      Completed: 0,
+    };
+    for (const o of list) {
+      if (o.status === 'New') counts.New += 1;
+      else if (o.status === 'Preparing') counts.Preparing += 1;
+      else if (o.status === 'Ready') counts.Ready += 1;
+      else if (o.status === 'Out for Delivery') counts['Out for Delivery'] += 1;
+      else if (o.status === 'Completed') counts.Completed += 1;
+    }
+    return counts;
+  });
+
+  // Real computed stats for Order History KPIs
+  readonly historyStats = computed(() => {
+    const list = this.pastOrders();
+    const total = list.length;
+    let completed = 0;
+    let cancelled = 0;
+    let sales = 0;
+    for (const o of list) {
+      if (o.status === 'Cancelled') {
+        cancelled += 1;
+      } else {
+        completed += 1;
+        sales += Number(o.amount) || 0;
+      }
+    }
+    const successRate = total > 0 ? Math.round((completed / total) * 100) : 0;
+    return { total, completed, cancelled, sales, successRate };
+  });
+
   // Filtered Live Orders computed
   readonly filteredOrders = computed(() => {
     const f = this.activeFilter();
@@ -292,6 +332,45 @@ export class OrderInboxPageComponent implements OnInit, OnDestroy {
     }
     return list;
   });
+
+  getItemsSummary(order: MerchantOrder): string {
+    const items = order.items;
+    if (!Array.isArray(items) || items.length === 0) return '';
+    return items
+      .slice(0, 3)
+      .map((it: any) => {
+        const name = it?.name || it?.productName || it?.title || '';
+        const qty = it?.quantity ?? it?.qty;
+        return name ? (qty ? `${name} ×${qty}` : name) : '';
+      })
+      .filter(Boolean)
+      .join(', ');
+  }
+
+  getPaymentLabel(order: any): string {
+    const raw = String(order?.paymentMode || order?.paymentMethod || '').trim().toUpperCase();
+    const status = String(order?.paymentStatus || '').trim().toUpperCase();
+    if (!raw && !status) return '';
+    const mode =
+      raw === 'UPI' ? 'UPI' :
+      raw === 'CASH' ? 'Cash' :
+      raw === 'CARD' ? 'Card' :
+      raw === 'UDHAAR' || raw === 'KHATA' || raw === 'CREDIT' ? 'Udhaar' :
+      raw;
+    if (status === 'PAID' || status === 'COMPLETED' || status === 'CAPTURED') {
+      return mode ? `Paid ${mode}` : 'Paid';
+    }
+    return mode;
+  }
+
+  getStatusPillClass(status: MerchantOrder['status']): string {
+    if (status === 'New') return 'status-new';
+    if (status === 'Preparing') return 'status-preparing';
+    if (status === 'Ready') return 'status-ready';
+    if (status === 'Out for Delivery') return 'status-ofd';
+    if (status === 'Completed') return 'status-completed';
+    return 'status-cancelled';
+  }
 
   // Filtered History computed
   readonly filteredHistory = computed(() => {
