@@ -130,6 +130,7 @@ export class KhataListPageComponent implements OnInit {
           id: c.id,
           name: c.name,
           phone: c.phone || '',
+          address: c.address || '',
           balancePaise: c.balancePaise || 0,
           creditLimitPaise: c.creditLimitPaise ?? 500000,
           updatedAt: c.updatedAt,
@@ -145,6 +146,9 @@ export class KhataListPageComponent implements OnInit {
               paymentMode: e.paymentMode === 'Cash' || e.paymentMode === 'UPI' || e.paymentMode === 'Card' ? e.paymentMode : undefined,
               billRef: e.billRef || undefined,
               note: e.note || undefined,
+              voided: Boolean(e.voided),
+              voidReason: e.voidReason || undefined,
+              voidedAt: e.voidedAt || undefined,
               createdAt: e.createdAt,
             });
           }

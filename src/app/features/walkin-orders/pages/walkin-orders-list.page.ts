@@ -985,7 +985,7 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
     this.selectPosCustomer(newCust);
     this.showToast(`Registered ${name}`);
 
-    this.khataApi.upsertCustomer({ name, phone, creditLimitPaise }).subscribe({
+    this.khataApi.upsertCustomer({ name, phone, address, creditLimitPaise }).subscribe({
       next: (res) => {
         if (res?.data?.id) {
           const synced = this.storage.getKhataCustomers(this.tenantId).map((c) =>
@@ -1240,6 +1240,7 @@ export class WalkinOrdersPageComponent implements OnInit, OnDestroy {
               paymentMode: ent.paymentMode,
               billRef: ent.billRef,
               note: ent.note,
+              idempotencyKey: ent.id,
             }).subscribe({ error: () => {} });
           }
         }

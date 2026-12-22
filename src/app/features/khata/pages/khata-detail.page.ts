@@ -121,6 +121,7 @@ export class KhataDetailPageComponent implements OnInit {
           id: c.id,
           name: c.name,
           phone: c.phone || '',
+          address: c.address || '',
           balancePaise: c.balancePaise || 0,
           creditLimitPaise: c.creditLimitPaise ?? 500000,
           updatedAt: c.updatedAt,
@@ -136,6 +137,9 @@ export class KhataDetailPageComponent implements OnInit {
               paymentMode: e.paymentMode === 'Cash' || e.paymentMode === 'UPI' || e.paymentMode === 'Card' ? e.paymentMode : undefined,
               billRef: e.billRef || undefined,
               note: e.note || undefined,
+              voided: Boolean(e.voided),
+              voidReason: e.voidReason || undefined,
+              voidedAt: e.voidedAt || undefined,
               createdAt: e.createdAt,
             });
           }
@@ -324,11 +328,7 @@ export class KhataDetailPageComponent implements OnInit {
     this.showToast('Entry marked as Reversed & balance updated');
 
     if (!cust.id.startsWith('KH-')) {
-      this.khataApi.recordEntry(cust.id, {
-        type: target.type === 'UDHAAR' ? 'RETURN_CREDIT' : 'UDHAAR',
-        amountPaise: target.amountPaise,
-        note: `REVERSAL: ${reason} (ref ${target.id})`,
-      }).subscribe({
+      this.khataApi.reverseEntry(cust.id, target.id, reason).subscribe({
         next: () => this.syncState.set('synced'),
         error: () => this.syncState.set('offline'),
       });
