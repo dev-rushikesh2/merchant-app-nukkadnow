@@ -16,7 +16,7 @@ import { AndroidBackButtonService } from '../../core/navigation/android-back-but
     <div class="merchant-layout" [class.auth-mode]="isAuthOrOnboarding()">
       @if (!isAuthOrOnboarding()) {
         <!-- Desktop Sidebar -->
-        <merchant-sidebar class="layout-sidebar"></merchant-sidebar>
+        <merchant-sidebar class="layout-sidebar" [class.collapsed]="isSidebarCollapsed()" (switchPin)="openPinSwitcher()"></merchant-sidebar>
 
         <!-- Mobile Drawer Backdrop & Drawer -->
         @if (isMobileMenuOpen()) {
@@ -33,7 +33,7 @@ import { AndroidBackButtonService } from '../../core/navigation/android-back-but
 
       <div class="layout-main" [class.full-width]="isAuthOrOnboarding()">
         @if (!isAuthOrOnboarding()) {
-          <merchant-topbar (toggleMenu)="toggleMobileMenu()"></merchant-topbar>
+          <merchant-topbar (toggleMenu)="toggleSidebarOrDrawer()"></merchant-topbar>
         }
 
         <main class="layout-content" [class.no-padding]="isAuthOrOnboarding()">
@@ -67,6 +67,14 @@ import { AndroidBackButtonService } from '../../core/navigation/android-back-but
     .layout-sidebar {
       width: var(--sidebar-width, 260px);
       flex-shrink: 0;
+      overflow: hidden;
+      transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+
+      &.collapsed {
+        width: 0;
+        opacity: 0;
+        pointer-events: none;
+      }
 
       @media (max-width: 767px) {
         display: none !important;
@@ -139,6 +147,7 @@ export class MerchantShellComponent implements OnDestroy {
   private readonly topbarRef = viewChild(TopbarComponent);
   readonly currentUrl = signal<string>(this.router.url || '');
   readonly isMobileMenuOpen = signal<boolean>(false);
+  readonly isSidebarCollapsed = signal<boolean>(this.readSavedSidebarState());
   private readonly unregisterBackHandler: () => void;
 
   constructor() {
@@ -166,6 +175,28 @@ export class MerchantShellComponent implements OnDestroy {
     const url = this.currentUrl();
     return url.startsWith('/auth') || url.startsWith('/onboarding');
   });
+
+  toggleSidebarOrDrawer() {
+    if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+      this.isSidebarCollapsed.update(v => {
+        const next = !v;
+        try {
+          localStorage.setItem('nn_sidebar_collapsed', next ? '1' : '0');
+        } catch {}
+        return next;
+      });
+    } else {
+      this.toggleMobileMenu();
+    }
+  }
+
+  private readSavedSidebarState(): boolean {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem('nn_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  }
 
   toggleMobileMenu() {
     this.isMobileMenuOpen.update(v => !v);

@@ -12,125 +12,122 @@
   <!-- Header -->
   <header class="page-header">
     <div class="header-titles">
-      <h1 class="page-title">Pre-orders & Scheduled Pickups</h1>
-      <p class="page-subtitle">Guaranteed advance customer bookings scheduled for specific pickup slots or production batches.</p>
+      <h1 class="page-title">Pre-orders</h1>
+      <p class="page-subtitle">Scheduled pickups &amp; slots</p>
     </div>
 
     <div class="header-actions">
       <a routerLink="/capacity-settings" class="btn-capacity-link">
-        <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2">
+        <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3"/>
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
         </svg>
-        <span>Manage Slot Limits</span>
+        <span>Slot Limits</span>
       </a>
     </div>
   </header>
 
-  <!-- 3 Summary Metrics Cards -->
+  <!-- 3 Compact Summary Metrics Cards -->
   <section class="metrics-row" aria-label="Pre-order summary">
-    <div class="metric-card purple-tint">
-      <span class="metric-label">Active Pre-orders</span>
-      <strong class="metric-val">{{ preorders().length }} Bookings</strong>
-      <span class="metric-sub">Across all upcoming dates</span>
+    <div class="metric-card">
+      <span class="metric-label">Active</span>
+      <strong class="metric-val purple">{{ preorders().length }}</strong>
+      <span class="metric-sub">Bookings</span>
     </div>
 
-    <div class="metric-card emerald-tint">
-      <span class="metric-label">Guaranteed Revenue</span>
+    <div class="metric-card">
+      <span class="metric-label">Revenue</span>
       <strong class="metric-val emerald">₹{{ (totalValuePaise() / 100) | number }}</strong>
-      <span class="metric-sub">100% advance collected via UPI</span>
+      <span class="metric-sub">Advance UPI</span>
     </div>
 
-    <div class="metric-card royal-tint">
-      <span class="metric-label">On-time Ready Rate</span>
-      <strong class="metric-val purple">98.4%</strong>
-      <span class="metric-sub">Packaged prior to slot</span>
+    <div class="metric-card">
+      <span class="metric-label">On-time</span>
+      <strong class="metric-val">98.4%</strong>
+      <span class="metric-sub">Ready rate</span>
     </div>
   </section>
 
-  <!-- Filters Row: Date & Status -->
+  <!-- Search & Filters -->
   <div class="filters-container">
-    <div class="filters-top-row">
-      <!-- Search Input -->
-      <div class="search-wrap">
-        <svg viewBox="0 0 24 24" class="search-svg" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"/>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-        </svg>
-        <input 
-          type="text" 
-          class="search-input" 
-          placeholder="Search by customer name, phone, or #PRE ID..." 
-          [ngModel]="searchQuery()"
-          (ngModelChange)="searchQuery.set($event)" />
-      </div>
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" class="search-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"/>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input
+        type="text"
+        class="search-input"
+        placeholder="Search customer, phone, or #PRE..."
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)" />
+    </div>
 
-      <!-- Date Pills -->
-      <div class="date-pills-scroll">
-        <button 
-          type="button" 
-          class="filter-pill" 
-          [class.active]="filterDate() === 'ALL'"
-          (click)="setDateFilter('ALL')">
-          All Dates
-        </button>
-        <button 
-          type="button" 
-          class="filter-pill" 
-          [class.active]="filterDate() === 'TODAY'"
-          (click)="setDateFilter('TODAY')">
-          Today
-        </button>
-        <button 
-          type="button" 
-          class="filter-pill" 
-          [class.active]="filterDate() === 'TOMORROW'"
-          (click)="setDateFilter('TOMORROW')">
-          Tomorrow
-        </button>
-        <button 
-          type="button" 
-          class="filter-pill" 
-          [class.active]="filterDate() === 'WEEKEND'"
-          (click)="setDateFilter('WEEKEND')">
-          This Weekend
-        </button>
-      </div>
+    <!-- Date Pills -->
+    <div class="pills-scroll-row" role="tablist" aria-label="Filter by date">
+      <button
+        type="button"
+        class="filter-pill"
+        [class.active]="filterDate() === 'ALL'"
+        (click)="setDateFilter('ALL')">
+        All Dates
+      </button>
+      <button
+        type="button"
+        class="filter-pill"
+        [class.active]="filterDate() === 'TODAY'"
+        (click)="setDateFilter('TODAY')">
+        Today
+      </button>
+      <button
+        type="button"
+        class="filter-pill"
+        [class.active]="filterDate() === 'TOMORROW'"
+        (click)="setDateFilter('TOMORROW')">
+        Tomorrow
+      </button>
+      <button
+        type="button"
+        class="filter-pill"
+        [class.active]="filterDate() === 'WEEKEND'"
+        (click)="setDateFilter('WEEKEND')">
+        This Week
+      </button>
     </div>
 
     <!-- Status Pills -->
-    <div class="status-pills-row">
-      <button 
-        type="button" 
-        class="status-pill-btn" 
+    <div class="pills-scroll-row" role="tablist" aria-label="Filter by status">
+      <button
+        type="button"
+        class="status-pill-btn"
         [class.active]="filterStatus() === 'ALL'"
         (click)="setStatusFilter('ALL')">
         All Statuses
       </button>
-      <button 
-        type="button" 
-        class="status-pill-btn" 
+      <button
+        type="button"
+        class="status-pill-btn"
         [class.active]="filterStatus() === 'CONFIRMED'"
         (click)="setStatusFilter('CONFIRMED')">
-        Confirmed (Upcoming)
+        Confirmed
       </button>
-      <button 
-        type="button" 
-        class="status-pill-btn" 
+      <button
+        type="button"
+        class="status-pill-btn"
         [class.active]="filterStatus() === 'IN_PREPARATION'"
         (click)="setStatusFilter('IN_PREPARATION')">
-        In Preparation
+        In Prep
       </button>
-      <button 
-        type="button" 
-        class="status-pill-btn" 
+      <button
+        type="button"
+        class="status-pill-btn"
         [class.active]="filterStatus() === 'READY_FOR_PICKUP'"
         (click)="setStatusFilter('READY_FOR_PICKUP')">
-        Ready for Pickup
+        Ready
       </button>
-      <button 
-        type="button" 
-        class="status-pill-btn" 
+      <button
+        type="button"
+        class="status-pill-btn"
         [class.active]="filterStatus() === 'COLLECTED'"
         (click)="setStatusFilter('COLLECTED')">
         Collected
@@ -142,69 +139,118 @@
   <div class="preorders-grid">
     @for (order of filteredPreorders(); track order.id) {
       <article class="preorder-card">
-        <!-- Card Header -->
-        <div class="card-header">
-          <div class="token-id-group">
-            <span class="token-badge">{{ order.token }}</span>
-            <div class="id-meta">
-              <strong class="order-id">{{ order.orderNumber }}</strong>
-              <span class="cust-info">{{ order.customerName }} • {{ order.customerPhone }}</span>
-            </div>
+        <!-- Top Row: Token + Customer Name | Payment Badge -->
+        <div class="card-top-row">
+          <div class="token-customer-group">
+            <span class="token-badge">#{{ order.token }}</span>
+            <strong class="customer-name">{{ order.customerName }}</strong>
           </div>
 
-          <div class="slot-callout-pill">
-            <svg viewBox="0 0 24 24" class="cal-svg" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-              <line x1="16" y1="2" x2="16" y2="6"/>
-              <line x1="8" y1="2" x2="8" y2="6"/>
-              <line x1="3" y1="10" x2="21" y2="10"/>
+          <span class="payment-pill">
+            <svg viewBox="0 0 24 24" class="check-svg" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
             </svg>
-            <div class="slot-text">
-              <strong class="slot-date">{{ order.scheduledDate }}</strong>
-              <span class="slot-time">{{ order.scheduledTimeRange }}</span>
-            </div>
-          </div>
+            <span>Paid {{ order.paymentMode }}</span>
+          </span>
         </div>
 
-        <!-- Items Summary List -->
-        <div class="items-list-box">
-          @for (item of order.items; track item.title) {
-            <div class="item-line">
-              <span class="item-name">{{ item.quantity }}x {{ item.title }}</span>
-              <strong class="item-price">₹{{ item.pricePaise / 100 }}</strong>
-            </div>
-          }
+        <!-- Meta Row: Calendar + Pickup Slot -->
+        <div class="pickup-meta-row">
+          <svg viewBox="0 0 24 24" class="cal-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          <span class="pickup-text">Pickup: {{ order.scheduledDate }}, {{ order.scheduledTimeRange }}</span>
         </div>
 
-        <!-- Card Footer -->
-        <div class="card-footer">
-          <div class="payment-total-col">
-            <span class="advance-tag">✓ {{ order.paymentMode }}</span>
-            <strong class="grand-total">₹{{ order.totalPaise / 100 }}</strong>
-          </div>
+        <!-- Summary Row: Items Count · Price | Status Label -->
+        <div class="card-summary-row">
+          <strong class="summary-total">
+            {{ getItemCount(order) }} {{ getItemCount(order) === 1 ? 'item' : 'items' }} · ₹{{ order.totalPaise / 100 }}
+          </strong>
+          <span class="status-label" [ngClass]="order.status.toLowerCase()">
+            {{ getStatusLabel(order.status) }}
+          </span>
+        </div>
 
+        <!-- Footer Row: Truncated Items Summary | View Details + Action Button -->
+        <div class="card-bottom-row">
+          <button
+            type="button"
+            class="items-toggle-btn"
+            [attr.aria-expanded]="isExpanded(order.id)"
+            (click)="toggleExpand(order.id)">
+            <span class="items-summary-line" [title]="getItemsSummary(order)">
+              {{ getItemsSummary(order) }}
+            </span>
+            <span class="view-details-link">
+              {{ isExpanded(order.id) ? 'Hide' : 'View Details' }}
+              <svg viewBox="0 0 24 24" class="chevron-svg" [class.open]="isExpanded(order.id)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </span>
+          </button>
+        </div>
+
+        @if (isExpanded(order.id)) {
+          <div class="expanded-items-panel">
+            <div class="expanded-meta">
+              <span class="meta-order-num">{{ order.orderNumber }}</span>
+              @if (order.customerPhone) {
+                <a class="meta-phone" [href]="'tel:' + order.customerPhone">{{ order.customerPhone }}</a>
+              }
+            </div>
+            <div class="expanded-items-list">
+              @for (item of order.items; track item.title) {
+                <div class="expanded-item-row">
+                  <span class="expanded-item-name">{{ item.quantity }}× {{ item.title }}</span>
+                  <strong class="expanded-item-price">₹{{ (item.pricePaise * item.quantity) / 100 }}</strong>
+                </div>
+              } @empty {
+                <div class="expanded-empty">No item details available.</div>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="card-action-row">
+          <span class="order-ref-text">{{ order.orderNumber }}</span>
           <div class="action-btn-col">
             @if (order.status === 'CONFIRMED') {
-              <button type="button" class="btn-prep" (click)="advanceOrderStatus(order.id)">
+              <button type="button" class="btn-action btn-prep" (click)="advanceOrderStatus(order.id)">
                 Start Prep
               </button>
             } @else if (order.status === 'IN_PREPARATION') {
-              <button type="button" class="btn-ready" (click)="advanceOrderStatus(order.id)">
+              <button type="button" class="btn-action btn-ready" (click)="advanceOrderStatus(order.id)">
                 Mark Ready
               </button>
             } @else if (order.status === 'READY_FOR_PICKUP') {
-              <button type="button" class="btn-handover" (click)="advanceOrderStatus(order.id)">
-                Handover / Done ✓
+              <button type="button" class="btn-action btn-handover" (click)="advanceOrderStatus(order.id)">
+                Handover
               </button>
             } @else {
-              <span class="collected-badge">Completed ✓</span>
+              <span class="collected-badge">
+                <svg viewBox="0 0 24 24" class="check-svg" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                Completed
+              </span>
             }
           </div>
         </div>
       </article>
     } @empty {
       <div class="empty-preorders-card">
-        <span class="empty-calendar">📅</span>
+        <span class="empty-icon-wrap" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="empty-cal-svg" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+        </span>
         <h3>No pre-orders found</h3>
         <p>No bookings match the selected date or status filter.</p>
       </div>

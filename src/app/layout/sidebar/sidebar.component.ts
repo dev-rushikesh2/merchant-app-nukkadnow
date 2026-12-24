@@ -1,7 +1,6 @@
 import { Component, ChangeDetectionStrategy, inject, output } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { StaffPermissionStore } from '../../core/permissions/staff-permission.store';
-import { LanguageService } from '../../core/i18n/language.service';
 import { MerchantAuthStore } from '../../core/auth/merchant-auth.store';
 import { PosIconComponent } from '../../features/walkin-orders/components/pos-icon.component';
 
@@ -43,18 +42,6 @@ import { PosIconComponent } from '../../features/walkin-orders/components/pos-ic
         </span>
         <span class="pin-badge">Switch PIN</span>
       </button>
-
-      <div class="sidebar-lang-strip" data-no-i18n>
-        @for (opt of languageService.options; track opt.code) {
-          <button
-            type="button"
-            class="sidebar-lang-btn"
-            [class.active]="languageService.lang() === opt.code"
-            (click)="languageService.setLanguage(opt.code)">
-            {{ opt.nativeLabel }}
-          </button>
-        }
-      </div>
 
       <nav class="nav-menu">
         <div class="nav-section">Operations</div>
@@ -437,46 +424,11 @@ import { PosIconComponent } from '../../features/walkin-orders/components/pos-ic
         font-weight: 700;
       }
     }
-
-    .sidebar-lang-strip {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 4px;
-      margin: 8px 10px 4px;
-      padding: 4px;
-      border-radius: 10px;
-      background: #EFEAFE;
-      border: 1px solid #E2DCF9;
-    }
-
-    .sidebar-lang-btn {
-      border: none;
-      background: transparent;
-      color: #475569;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 6px 4px;
-      border-radius: 7px;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: all 0.15s ease;
-
-      &:hover {
-        color: #1E1B4B;
-      }
-
-      &.active {
-        background: #6D28D9;
-        color: #FFFFFF;
-        box-shadow: 0 2px 6px rgba(109, 40, 217, 0.25);
-      }
-    }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SidebarComponent {
   readonly permStore = inject(StaffPermissionStore);
-  readonly languageService = inject(LanguageService);
   private readonly authStore = inject(MerchantAuthStore);
   close = output<void>();
   switchPin = output<void>();

@@ -55,6 +55,9 @@ export class PreordersListPageComponent implements OnInit, OnDestroy {
   // Toast
   readonly toastMessage = signal<string | null>(null);
 
+  // Expanded cards for viewing full item details
+  readonly expandedOrderIds = signal<Set<string>>(new Set());
+
   // Preorders Signal (loaded live from merchant orders)
   readonly preorders = signal<MerchantPreorder[]>([]);
   readonly isLoading = signal<boolean>(false);
@@ -188,5 +191,41 @@ export class PreordersListPageComponent implements OnInit, OnDestroy {
   private showToast(msg: string) {
     this.toastMessage.set(msg);
     setTimeout(() => this.toastMessage.set(null), 2800);
+  }
+
+  getItemsSummary(order: MerchantPreorder): string {
+    if (!order.items || order.items.length === 0) return 'No items';
+    return order.items.map(i => `${i.quantity}× ${i.title}`).join(', ');
+  }
+
+  getItemCount(order: MerchantPreorder): number {
+    if (!order.items || order.items.length === 0) return 0;
+    return order.items.reduce((sum, i) => sum + (Number(i.quantity) || 1), 0);
+  }
+
+  getStatusLabel(status: MerchantPreorder['status']): string {
+    switch (status) {
+      case 'CONFIRMED': return 'Confirmed';
+      case 'IN_PREPARATION': return 'In Prep';
+      case 'READY_FOR_PICKUP': return 'Ready';
+      case 'COLLECTED': return 'Completed';
+      default: return 'Confirmed';
+    }
+  }
+
+  isExpanded(orderId: string): boolean {
+    return this.expandedOrderIds().has(orderId);
+  }
+
+  toggleExpand(orderId: string): void {
+    this.expandedOrderIds.update(current => {
+      const next = new Set(current);
+      if (next.has(orderId)) {
+        next.delete(orderId);
+      } else {
+        next.add(orderId);
+      }
+      return next;
+    });
   }
 }

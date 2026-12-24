@@ -229,19 +229,20 @@ import { DialogComponent, ButtonComponent } from '@nukkadnow/ui';
     }
 
     .mobile-hamburger-btn {
-      display: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       background: none;
       border: none;
       color: var(--nn-purple-950, #1E1B4B);
       cursor: pointer;
-      padding: 4px;
+      padding: 6px;
       border-radius: 8px;
       flex-shrink: 0;
+      transition: background 0.15s ease;
 
-      @media (max-width: 767px) {
-        display: flex;
-        align-items: center;
-        justify-content: center;
+      &:hover {
+        background: #F5F3FF;
       }
     }
 

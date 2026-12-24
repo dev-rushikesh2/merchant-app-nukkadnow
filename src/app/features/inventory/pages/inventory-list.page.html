@@ -12,29 +12,25 @@
   <!-- Page Header -->
   <header class="page-header">
     <div class="header-titles">
-      <h1 class="page-title">Inventory & Stock Control</h1>
-      <p class="page-subtitle">Real-time stock balances, threshold alert triggers, and adjustment audit log.</p>
+      <h1 class="page-title">Inventory</h1>
+      <p class="page-subtitle">Real-time stock &amp; alerts</p>
     </div>
 
     <!-- Sub-tab switcher -->
     <nav class="subtab-group" aria-label="Inventory sections">
-      <button 
-        type="button" 
-        class="subtab-btn" 
+      <button
+        type="button"
+        class="subtab-btn"
         [class.active]="activeTab() === 'STOCK'"
-        (click)="activeTab.set('STOCK')"
-        style="display:inline-flex; align-items:center; gap:6px;">
-        <pos-icon name="package" [size]="14"></pos-icon>
+        (click)="activeTab.set('STOCK')">
         <span>Stock Balances</span>
       </button>
-      <button 
-        type="button" 
-        class="subtab-btn" 
+      <button
+        type="button"
+        class="subtab-btn"
         [class.active]="activeTab() === 'MOVEMENTS'"
-        (click)="activeTab.set('MOVEMENTS')"
-        style="display:inline-flex; align-items:center; gap:6px;">
-        <pos-icon name="clipboard" [size]="14"></pos-icon>
-        <span>Movement Audit Trail</span>
+        (click)="activeTab.set('MOVEMENTS')">
+        <span>Audit Trail</span>
       </button>
     </nav>
   </header>
@@ -46,40 +42,52 @@
     <section class="stock-balances-section">
       <!-- 4 Health Metric Cards -->
       <div class="metrics-grid">
-        <div 
-          class="metric-card purple-tint" 
+        <div
+          class="metric-card purple-tint"
           [class.selected]="stockFilter() === 'ALL'"
           (click)="setFilterMode('ALL')">
-          <span class="metric-label">Total Products</span>
+          <span class="metric-label">
+            <pos-icon name="package" [size]="13"></pos-icon>
+            <span>Total Products</span>
+          </span>
           <strong class="metric-val">{{ store.totalItemsCount() }}</strong>
-          <span class="metric-sub">Catalog tracked items</span>
+          <span class="metric-sub">Catalog items</span>
         </div>
 
-        <div 
+        <div
           class="metric-card emerald-tint"
           [class.selected]="stockFilter() === 'ALL'"
           (click)="setFilterMode('ALL')">
-          <span class="metric-label">Healthy Stock</span>
+          <span class="metric-label">
+            <pos-icon name="check" [size]="13"></pos-icon>
+            <span>Healthy Stock</span>
+          </span>
           <strong class="metric-val emerald">{{ store.totalItemsCount() - store.lowStockCount() - store.outOfStockCount() }}</strong>
-          <span class="metric-sub">Above safety threshold</span>
+          <span class="metric-sub">Above threshold</span>
         </div>
 
-        <div 
+        <div
           class="metric-card orange-tint"
           [class.selected]="stockFilter() === 'LOW_STOCK'"
           (click)="setFilterMode('LOW_STOCK')">
-          <span class="metric-label" style="display:inline-flex; align-items:center; gap:4px;"><pos-icon name="alert-triangle" [size]="13"></pos-icon> Low Stock Alerts</span>
+          <span class="metric-label">
+            <pos-icon name="alert-triangle" [size]="13"></pos-icon>
+            <span>Low Stock</span>
+          </span>
           <strong class="metric-val orange">{{ store.lowStockCount() }}</strong>
-          <span class="metric-sub">Reorder recommended</span>
+          <span class="metric-sub">Reorder alert</span>
         </div>
 
-        <div 
+        <div
           class="metric-card rose-tint"
           [class.selected]="stockFilter() === 'OUT_OF_STOCK'"
           (click)="setFilterMode('OUT_OF_STOCK')">
-          <span class="metric-label" style="display:inline-flex; align-items:center; gap:4px;"><pos-icon name="x" [size]="13"></pos-icon> Out of Stock</span>
+          <span class="metric-label">
+            <pos-icon name="x" [size]="13"></pos-icon>
+            <span>Out of Stock</span>
+          </span>
           <strong class="metric-val rose">{{ store.outOfStockCount() }}</strong>
-          <span class="metric-sub">Hidden from buyers</span>
+          <span class="metric-sub">Out of stock items</span>
         </div>
       </div>
 
@@ -91,8 +99,11 @@
         </div>
         @if (store.lowStockCount() > 0) {
           <div class="reorder-prompt">
-            <span class="prompt-icon" style="display:inline-flex; color:#D97706;"><pos-icon name="alert-triangle" [size]="16" [strokeWidth]="2.1"></pos-icon></span>
-            <span><strong>{{ store.lowStockCount() }} {{ store.lowStockCount() === 1 ? 'item is' : 'items are' }}</strong> below low-stock limit. Consider raising a purchase order.</span>
+            <span class="reorder-prompt-left">
+              <span class="prompt-icon" style="display:inline-flex; color:#D97706;"><pos-icon name="alert-triangle" [size]="15" [strokeWidth]="2.1"></pos-icon></span>
+              <span>{{ store.lowStockCount() }} {{ store.lowStockCount() === 1 ? 'item' : 'items' }} below low-stock limit</span>
+            </span>
+            <button type="button" class="reorder-action-link" (click)="setFilterMode('LOW_STOCK')">Reorder →</button>
           </div>
         }
       </div>

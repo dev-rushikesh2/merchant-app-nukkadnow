@@ -203,8 +203,7 @@ export class AnalyticsListPageComponent implements OnInit, OnDestroy {
     return `${sign}${pct}% vs prev period`;
   });
 
-  // Real 7-day rolling revenue trajectory computed from actual tenant orders
-  readonly trendPoints = computed<DailyTrendPoint[]>(() => {
+  readonly trendRawDays = computed<{ label: string; amount: number; orders: number }[]>(() => {
     const now = new Date();
     const days: { key: string; label: string; amount: number; orders: number }[] = [];
     const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -230,7 +229,18 @@ export class AnalyticsListPageComponent implements OnInit, OnDestroy {
       }
     }
 
-    const maxAmount = Math.max(...days.map(d => d.amount), 0);
+    return days.map(d => ({ label: d.label, amount: Math.round(d.amount), orders: d.orders }));
+  });
+
+  readonly trendNiceMax = computed<number>(() => {
+    const maxAmount = Math.max(...this.trendRawDays().map(d => d.amount), 0);
+    return maxAmount > 0 ? this.formatNiceMax(maxAmount) : 0;
+  });
+
+  // Real 7-day rolling revenue trajectory computed from actual tenant orders
+  readonly trendPoints = computed<DailyTrendPoint[]>(() => {
+    const days = this.trendRawDays();
+    const maxScale = this.trendNiceMax();
     const chartW = 500;
     const topPad = 24;
     const bottomY = 185;
@@ -238,24 +248,82 @@ export class AnalyticsListPageComponent implements OnInit, OnDestroy {
 
     return days.map((d, idx) => {
       const x = Math.round((idx / (days.length - 1)) * chartW);
-      const y = maxAmount > 0 ? Math.round(bottomY - (d.amount / maxAmount) * usableH) : bottomY;
-      return { label: d.label, amount: Math.round(d.amount), orders: d.orders, x, y };
+      const y = maxScale > 0 ? Math.round(bottomY - (d.amount / maxScale) * usableH) : bottomY;
+      return { label: d.label, amount: d.amount, orders: d.orders, x, y };
     });
   });
 
   readonly hasTrendData = computed(() => this.trendPoints().some(p => p.amount > 0));
 
+  readonly trendTotal = computed(() =>
+    this.trendPoints().reduce((sum, p) => sum + p.amount, 0)
+  );
+
+  readonly peakPointIndex = computed(() => {
+    const pts = this.trendPoints();
+    let bestIdx = pts.length - 1;
+    let bestAmt = -1;
+    pts.forEach((p, idx) => {
+      if (p.amount >= bestAmt) {
+        bestAmt = p.amount;
+        bestIdx = idx;
+      }
+    });
+    return bestIdx;
+  });
+
+  readonly yAxisTicks = computed<{ label: string; y: number }[]>(() => {
+    const niceMax = this.trendNiceMax();
+    if (niceMax <= 0) return [];
+    const steps = 4;
+    const topPad = 24;
+    const bottomY = 185;
+    const usableH = bottomY - topPad;
+    const ticks: { label: string; y: number }[] = [];
+
+    for (let i = steps; i >= 0; i--) {
+      const value = Math.round((niceMax / steps) * i);
+      const y = Math.round(bottomY - (i / steps) * usableH);
+      ticks.push({ label: this.formatCompactInr(value), y });
+    }
+    return ticks;
+  });
+
+  private formatNiceMax(val: number): number {
+    if (val <= 100) return Math.ceil(val / 25) * 25;
+    if (val <= 1000) return Math.ceil(val / 200) * 200;
+    if (val <= 10000) return Math.ceil(val / 2000) * 2000;
+    return Math.ceil(val / 20000) * 20000;
+  }
+
+  private formatCompactInr(val: number): string {
+    if (val === 0) return '₹0';
+    if (val >= 1000) {
+      const k = val / 1000;
+      return `₹${Number.isInteger(k) ? k : k.toFixed(1)}k`;
+    }
+    return `₹${val}`;
+  }
+
   readonly trendLinePath = computed(() => {
     const pts = this.trendPoints();
     if (!pts.length) return '';
-    return pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+    if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
+    let d = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      const cx = Math.round((p0.x + p1.x) / 2);
+      d += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
+    }
+    return d;
   });
 
   readonly trendAreaPath = computed(() => {
     const pts = this.trendPoints();
     if (!pts.length) return '';
-    const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-    return `${line} L ${pts[pts.length - 1].x} 200 L ${pts[0].x} 200 Z`;
+    const line = this.trendLinePath();
+    return `${line} L ${pts[pts.length - 1].x} 185 L ${pts[0].x} 185 Z`;
   });
 
   // Real Channel Share derived from actual orders (0% / 0% / 0% when empty!)

@@ -10,7 +10,7 @@
   <header class="khata-header">
     <div class="khata-title-block">
       <div class="title-line">
-        <h1 class="khata-title">Khata (Udhaar Book)</h1>
+        <h1 class="khata-title">Khata Book</h1>
         <span
           class="sync-badge"
           [class.ok]="syncState() === 'synced'"
@@ -20,15 +20,15 @@
           {{ syncState() === 'synced' ? 'Cloud Synced' : (syncState() === 'syncing' ? 'Syncing...' : 'Offline Mode') }}
         </span>
       </div>
-      <p class="khata-subtitle">Track customer credit, record collections, and send WhatsApp reminders.</p>
+      <p class="khata-subtitle">Track customer credit &amp; collections</p>
     </div>
 
     <div class="khata-header-actions">
-      <button type="button" class="k-btn outline" (click)="exportCsv()">
+      <button type="button" class="k-btn outline compact" (click)="exportCsv()">
         <pos-icon name="receipt" [size]="15" [strokeWidth]="2"></pos-icon>
-        <span>Export CSV</span>
+        <span>CSV</span>
       </button>
-      <button type="button" class="k-btn primary" (click)="openAddModal()">
+      <button type="button" class="k-btn primary compact" (click)="openAddModal()">
         <span>+ Add Customer</span>
       </button>
     </div>
@@ -39,21 +39,25 @@
     <article class="kpi-card amber">
       <span class="kpi-label">Total Pending Udhaar</span>
       <strong class="kpi-value">{{ fmt(totalPendingPaise(), true) }}</strong>
+      <span class="kpi-sub">Pending dues</span>
     </article>
 
     <article class="kpi-card green">
       <span class="kpi-label">Total Collected Today</span>
       <strong class="kpi-value">{{ fmt(totalCollectedTodayPaise(), true) }}</strong>
+      <span class="kpi-sub">Settled collections</span>
     </article>
 
     <article class="kpi-card">
       <span class="kpi-label">Customers with Due</span>
       <strong class="kpi-value">{{ dueCount() }}</strong>
+      <span class="kpi-sub">Active pending accounts</span>
     </article>
 
     <article class="kpi-card" [class.red]="overLimitCount() > 0">
       <span class="kpi-label">Over Limit Alerts</span>
       <strong class="kpi-value">{{ overLimitCount() }}</strong>
+      <span class="kpi-sub">Exceeded limits</span>
     </article>
   </section>
 

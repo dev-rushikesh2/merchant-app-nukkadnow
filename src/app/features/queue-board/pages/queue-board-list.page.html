@@ -21,22 +21,36 @@
       </span>
     </div>
 
-    <button
-      type="button"
-      class="btn-fullscreen-toggle"
-      (click)="toggleFullscreen()"
-      [title]="isFullscreen() ? 'Exit fullscreen' : 'Fullscreen TV mode'"
-      aria-label="Toggle fullscreen">
-      @if (isFullscreen()) {
+    <div class="header-right-btns">
+      <button
+        type="button"
+        class="btn-header-icon"
+        (click)="loadQueueOrders()"
+        title="Refresh live queue"
+        aria-label="Refresh queue">
         <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
+          <polyline points="23 4 23 10 17 10"/>
+          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
         </svg>
-      } @else {
-        <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
-        </svg>
-      }
-    </button>
+      </button>
+
+      <button
+        type="button"
+        class="btn-fullscreen-toggle"
+        (click)="toggleFullscreen()"
+        [title]="isFullscreen() ? 'Exit fullscreen' : 'Fullscreen TV mode'"
+        aria-label="Toggle fullscreen">
+        @if (isFullscreen()) {
+          <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
+          </svg>
+        } @else {
+          <svg viewBox="0 0 24 24" class="btn-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+          </svg>
+        }
+      </button>
+    </div>
   </header>
 
   <!-- Primary Action Row -->
@@ -369,7 +383,13 @@
 
             <div class="td actions">
               @if (ord.status === 'Queued') {
-                <button type="button" class="btn-sm btn-purple" (click)="startPreparing(ord.id)">Start Prep</button>
+                <button type="button" class="btn-sm btn-purple" (click)="startPreparing(ord.id)">
+                  <svg viewBox="0 0 24 24" class="btn-xs-svg" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"/>
+                    <polyline points="12 6 12 12 16 14"/>
+                  </svg>
+                  <span>Start Prep</span>
+                </button>
               } @else if (ord.status === 'Preparing') {
                 <button type="button" class="btn-sm btn-purple" (click)="markReady(ord.id)">Mark Ready</button>
               } @else {

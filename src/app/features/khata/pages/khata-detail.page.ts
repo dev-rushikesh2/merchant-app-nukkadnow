@@ -94,6 +94,17 @@ export class KhataDetailPageComponent implements OnInit {
     return c.balancePaise + amt > c.creditLimitPaise;
   });
 
+  readonly balanceProgressPct = computed(() => {
+    const c = this.customer();
+    if (!c || c.balancePaise <= 0 || c.creditLimitPaise <= 0) return 0;
+    return Math.min(100, Math.max(4, Math.round((c.balancePaise / c.creditLimitPaise) * 100)));
+  });
+
+  readonly isNearLimit = computed(() => {
+    const c = this.customer();
+    return Boolean(c && c.creditLimitPaise > 0 && c.balancePaise > 0 && c.balancePaise >= c.creditLimitPaise * 0.8 && c.balancePaise <= c.creditLimitPaise);
+  });
+
   ngOnInit(): void {
     this.route.paramMap.subscribe(pm => {
       this.customerId.set(pm.get('customerId') || '');
